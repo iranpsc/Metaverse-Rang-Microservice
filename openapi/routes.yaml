@@ -1687,6 +1687,30 @@ routes:
     tag: Levels
     summary: List all levels
     security: none
+    responses:
+      "200":
+        description: Successful response
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              properties:
+                data:
+                  type: array
+                  items:
+                    type: object
+                    required: [id, name, slug, gem_png_image]
+                    properties:
+                      id: { type: integer, format: int64 }
+                      name: { type: string }
+                      slug: { type: string }
+                      image: { type: string }
+                      background_image: { type: string }
+                      gem_png_image:
+                        type: string
+                        description: Level gem PNG URL, or an empty string when unavailable.
+                        example: https://example.com/uploads/gems/bronze.png
   - path: /api/levels/{id}
     methods: [get]
     tag: Levels

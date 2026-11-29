@@ -24,9 +24,9 @@ func TestLevelRepository_FormatImageURL_ViaGetAllLevels(t *testing.T) {
 		repo := repository.NewLevelRepository(db, "https://admin.example.com")
 		ctx := context.Background()
 
-		rows := sqlmock.NewRows([]string{"id", "name", "slug", "score", "background_image", "image_url"}).
-			AddRow(1, "Level 1", "level-1", 100, "bg1.jpg", "img1.jpg").
-			AddRow(2, "Level 2", "level-2", 200, "", "")
+		rows := sqlmock.NewRows([]string{"id", "name", "slug", "score", "background_image", "image_url", "gem_png_image"}).
+			AddRow(1, "Level 1", "level-1", 100, "bg1.jpg", "img1.jpg", "gems/level-1.png").
+			AddRow(2, "Level 2", "level-2", 200, "", "", "")
 		mock.ExpectQuery("SELECT l.id, l.name, l.slug, CAST\\(l.score AS UNSIGNED\\) as score").
 			WillReturnRows(rows)
 
@@ -35,14 +35,16 @@ func TestLevelRepository_FormatImageURL_ViaGetAllLevels(t *testing.T) {
 		require.Len(t, levels, 2)
 		assert.Equal(t, "https://admin.example.com/uploads/img1.jpg", levels[0].ImageUrl)
 		assert.Equal(t, "", levels[1].ImageUrl)
+		assert.Equal(t, "gems/level-1.png", levels[0].GemPngImage)
+		assert.Empty(t, levels[1].GemPngImage)
 	})
 
 	t.Run("WithoutAdminPanelURL", func(t *testing.T) {
 		repo := repository.NewLevelRepository(db, "")
 		ctx := context.Background()
 
-		rows := sqlmock.NewRows([]string{"id", "name", "slug", "score", "background_image", "image_url"}).
-			AddRow(1, "Level 1", "level-1", 100, "bg1.jpg", "image.jpg")
+		rows := sqlmock.NewRows([]string{"id", "name", "slug", "score", "background_image", "image_url", "gem_png_image"}).
+			AddRow(1, "Level 1", "level-1", 100, "bg1.jpg", "image.jpg", "")
 		mock.ExpectQuery("SELECT l.id, l.name, l.slug, CAST\\(l.score AS UNSIGNED\\) as score").
 			WillReturnRows(rows)
 
@@ -55,8 +57,8 @@ func TestLevelRepository_FormatImageURL_ViaGetAllLevels(t *testing.T) {
 		repo := repository.NewLevelRepository(db, "https://admin.example.com")
 		ctx := context.Background()
 
-		rows := sqlmock.NewRows([]string{"id", "name", "slug", "score", "background_image", "image_url"}).
-			AddRow(1, "Level 1", "level-1", 100, "bg1.jpg", "https://example.com/image.jpg")
+		rows := sqlmock.NewRows([]string{"id", "name", "slug", "score", "background_image", "image_url", "gem_png_image"}).
+			AddRow(1, "Level 1", "level-1", 100, "bg1.jpg", "https://example.com/image.jpg", "")
 		mock.ExpectQuery("SELECT l.id, l.name, l.slug, CAST\\(l.score AS UNSIGNED\\) as score").
 			WillReturnRows(rows)
 
@@ -95,8 +97,8 @@ func TestLevelRepository_GetAllLevels_SelectsNewestImage(t *testing.T) {
 	repo := repository.NewLevelRepository(db, "https://admin.example.com")
 	mock.ExpectQuery("(?s)App.*Models.*Level.*Level.*ORDER BY i\\.created_at DESC, i\\.id DESC").
 		WillReturnRows(sqlmock.NewRows([]string{
-			"id", "name", "slug", "score", "background_image", "image_url",
-		}).AddRow(uint64(1), "Citizen", "1", int32(10), "background.jpg", "current.png"))
+			"id", "name", "slug", "score", "background_image", "image_url", "gem_png_image",
+		}).AddRow(uint64(1), "Citizen", "1", int32(10), "background.jpg", "current.png", ""))
 
 	levels, err := repo.GetAllLevels(context.Background())
 	require.NoError(t, err)

@@ -95,9 +95,10 @@ func (h *HTTPLevelHandler) GetAllLevels(w http.ResponseWriter, r *http.Request) 
 	levels := make([]map[string]interface{}, 0, len(resp.Levels))
 	for _, level := range resp.Levels {
 		levelMap := map[string]interface{}{
-			"id":   level.Id,
-			"name": level.Name,
-			"slug": level.Slug,
+			"id":            level.Id,
+			"name":          level.Name,
+			"slug":          level.Slug,
+			"gem_png_image": h.prefixImageURL(level.GemPngImage),
 		}
 		if level.ImageUrl != "" {
 			levelMap["image"] = h.prefixImageURL(level.ImageUrl)

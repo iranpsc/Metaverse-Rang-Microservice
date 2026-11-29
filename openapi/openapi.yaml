@@ -4152,6 +4152,38 @@ paths:
             operationId: get_levels
             responses:
                 "200":
+                    content:
+                        application/json:
+                            schema:
+                                properties:
+                                    data:
+                                        items:
+                                            properties:
+                                                background_image:
+                                                    type: string
+                                                gem_png_image:
+                                                    description: Level gem PNG URL, or an empty string when unavailable.
+                                                    example: https://example.com/uploads/gems/bronze.png
+                                                    type: string
+                                                id:
+                                                    format: int64
+                                                    type: integer
+                                                image:
+                                                    type: string
+                                                name:
+                                                    type: string
+                                                slug:
+                                                    type: string
+                                            required:
+                                                - id
+                                                - name
+                                                - slug
+                                                - gem_png_image
+                                            type: object
+                                        type: array
+                                required:
+                                    - data
+                                type: object
                     description: Successful response
                 "401":
                     content:

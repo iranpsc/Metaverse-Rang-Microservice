@@ -67,6 +67,7 @@ message Level {
   LevelGem gem = 9;
   LevelGift gift = 10;
   LevelLicense licenses = 11;
+  string gem_png_image = 12;
 }
 
 message LevelGeneralInfo {

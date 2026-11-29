@@ -50,9 +50,9 @@ func TestLevelHandler_GetAllLevels(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("Success", func(t *testing.T) {
-		rows := sqlmock.NewRows([]string{"id", "name", "slug", "score", "background_image", "image_url"}).
-			AddRow(1, "Level 1", "level-1", 100, "bg1.jpg", "img1.jpg").
-			AddRow(2, "Level 2", "level-2", 200, "bg2.jpg", "")
+		rows := sqlmock.NewRows([]string{"id", "name", "slug", "score", "background_image", "image_url", "gem_png_image"}).
+			AddRow(1, "Level 1", "level-1", 100, "bg1.jpg", "img1.jpg", "gem.png").
+			AddRow(2, "Level 2", "level-2", 200, "bg2.jpg", "", "")
 		mock.ExpectQuery("SELECT l.id, l.name, l.slug, CAST\\(l.score AS UNSIGNED\\) as score").
 			WillReturnRows(rows)
 

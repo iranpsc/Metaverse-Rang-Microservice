@@ -238,7 +238,14 @@ func (r *LevelRepository) GetAllLevels(ctx context.Context) ([]*pb.Level, error)
 				     AND i.imageable_type = 'App\\Models\\Level\\Level'
 				   ORDER BY i.created_at DESC, i.id DESC
 				   LIMIT 1
-			   ), '') as image_url
+			   ), '') as image_url,
+		       COALESCE((
+				   SELECT lg.png_file
+				   FROM level_gems lg
+				   WHERE lg.level_id = l.id
+				   ORDER BY lg.id
+				   LIMIT 1
+			   ), '') as gem_png_image
 		FROM levels l
 		ORDER BY CAST(l.score AS UNSIGNED) ASC
 	`
@@ -255,7 +262,7 @@ func (r *LevelRepository) GetAllLevels(ctx context.Context) ([]*pb.Level, error)
 		var imageURL sql.NullString
 		var backgroundImage sql.NullString
 
-		if err := rows.Scan(&level.Id, &level.Name, &level.Slug, &level.Score, &backgroundImage, &imageURL); err != nil {
+		if err := rows.Scan(&level.Id, &level.Name, &level.Slug, &level.Score, &backgroundImage, &imageURL, &level.GemPngImage); err != nil {
 			return nil, err
 		}
 
