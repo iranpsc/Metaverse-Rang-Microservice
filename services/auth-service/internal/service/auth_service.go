@@ -88,6 +88,7 @@ type LevelInfo struct {
 }
 
 var (
+	ErrInvalidOAuthState              = errors.New("invalid state value: state not found or already consumed")
 	ErrAccountSecurityNotFound        = errors.New("account security not found")
 	ErrAccountSecurityAlreadyUnlocked = errors.New("account security already unlocked")
 	ErrInvalidOTPCode                 = errors.New("invalid verification code")
@@ -172,6 +173,9 @@ func IsProductionEnv(appEnv string) bool {
 }
 
 func (s *authService) Register(ctx context.Context, backURL, referral string) (string, error) {
+	if _, err := OAuthFrontendURL(s.frontEndURL, backURL); err != nil {
+		return "", err
+	}
 	if referral != "" {
 		user, err := s.userRepo.FindByCode(ctx, referral)
 		if err != nil || user == nil {
@@ -200,6 +204,9 @@ func (s *authService) Register(ctx context.Context, backURL, referral string) (s
 }
 
 func (s *authService) Redirect(ctx context.Context, redirectTo, backURL string) (string, string, error) {
+	if _, err := OAuthFrontendURL(s.frontEndURL, redirectTo, backURL); err != nil {
+		return "", "", err
+	}
 	// Generate cryptographically random state (40 characters)
 	state, err := generateState()
 	if err != nil {
@@ -251,7 +258,19 @@ func (s *authService) Callback(ctx context.Context, state, code, ip string, wall
 		return nil, fmt.Errorf("failed to retrieve state: %w", err)
 	}
 	if !stateExists {
-		return nil, fmt.Errorf("invalid state value: state not found or already consumed")
+		return nil, ErrInvalidOAuthState
+	}
+	redirectTo, err := s.cacheRepo.GetRedirectTo(ctx, state)
+	if err != nil {
+		return nil, fmt.Errorf("failed to retrieve redirect_to: %w", err)
+	}
+	backURL, err := s.cacheRepo.GetBackURL(ctx, state)
+	if err != nil {
+		return nil, fmt.Errorf("failed to retrieve back_url: %w", err)
+	}
+	frontend, err := OAuthFrontendURL(s.frontEndURL, redirectTo, backURL)
+	if err != nil {
+		return nil, err
 	}
 
 	// Exchange code for token
@@ -366,35 +385,21 @@ func (s *authService) Callback(ctx context.Context, state, code, ip string, wall
 		}
 	}
 
-	// Restore and consume cached redirect_to and back_url (prefer redirect_to)
-	redirectTo, _ := s.cacheRepo.GetRedirectTo(ctx, state)
-	backURL, _ := s.cacheRepo.GetBackURL(ctx, state)
-
-	// Determine redirect base URL (prefer redirect_to, fallback to back_url, then frontEndURL)
-	redirectBaseURL := redirectTo
-	if redirectBaseURL == "" {
-		redirectBaseURL = backURL
+	minutesRemaining := int32(time.Until(expiresAt).Minutes())
+	if frontend.Path == "" {
+		frontend.Path = "/"
 	}
-	if redirectBaseURL == "" {
-		redirectBaseURL = s.frontEndURL
-		if redirectBaseURL == "" {
-			log.Printf("Warning: No redirect URL cached and FRONT_END_URL is not set")
-			redirectBaseURL = "http://localhost:3000" // Default fallback
-		}
-	}
-
-	// Construct redirect URL with token and expires_at query parameters
-	redirectParams := url.Values{}
+	redirectParams := frontend.Query()
 	redirectParams.Set("token", plainToken)
-	redirectParams.Set("expires_at", fmt.Sprintf("%d", int32(time.Until(expiresAt).Minutes())))
-	redirectURL := fmt.Sprintf("%s/?%s", redirectBaseURL, redirectParams.Encode())
+	redirectParams.Set("expires_at", fmt.Sprintf("%d", minutesRemaining))
+	frontend.RawQuery = redirectParams.Encode()
 
-	log.Printf("Callback successful for user %d, redirecting to: %s", user.ID, redirectURL)
+	log.Printf("OAuth callback successful for user %d", user.ID)
 
 	result := &CallbackResult{
 		Token:       plainToken,
-		ExpiresAt:   int32(time.Until(expiresAt).Minutes()),
-		RedirectURL: redirectURL,
+		ExpiresAt:   minutesRemaining,
+		RedirectURL: frontend.String(),
 	}
 
 	return result, nil

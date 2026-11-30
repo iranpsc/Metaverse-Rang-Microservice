@@ -77,6 +77,11 @@ spec:
             secretKeyRef:
               name: metarang-secrets
               key: oauth.client.secret
+        - name: FRONT_END_URL
+          valueFrom:
+            configMapKeyRef:
+              name: metarang-config
+              key: frontend.url
         - name: GRPC_PORT
           value: "50051"
         - name: HTTP_PORT

@@ -116,12 +116,21 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Unauthenticated
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: The saved return destination does not match the configured FRONT_END_URL, or FRONT_END_URL is unavailable.
                 "422":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/ValidationError'
-                    description: Validation error
+                        text/html:
+                            schema:
+                                type: string
+                    description: Invalid OAuth state. Requests that prefer text/html receive a sign-in recovery page.
             summary: OAuth callback handler
             tags:
                 - Auth
@@ -201,15 +210,48 @@ paths:
     /api/auth/redirect:
         get:
             operationId: get_auth_redirect
+            parameters:
+                - description: Optional return destination. If supplied, it must match FRONT_END_URL exactly.
+                  in: query
+                  name: back_url
+                  required: false
+                  schema:
+                    type: string
+                - description: Set to 1 with an Accept header that prefers text/html to start a fresh login or return an existing session to the configured frontend.
+                  in: query
+                  name: browser
+                  required: false
+                  schema:
+                    example: "1"
+                    type: string
+                - description: Optional return destination. If supplied, it must match FRONT_END_URL exactly.
+                  in: query
+                  name: redirect_to
+                  required: false
+                  schema:
+                    type: string
             responses:
                 "200":
                     description: Successful response
+                "302":
+                    description: Browser mode redirects guests to the OAuth provider with a fresh state and signed-in users to the configured frontend.
+                    headers:
+                        Location:
+                            schema:
+                                format: uri
+                                type: string
                 "401":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Unauthenticated
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Unauthorized redirect or signed-in caller using the JSON login endpoint.
                 "422":
                     content:
                         application/json:
@@ -243,6 +285,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Unauthenticated
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: The requested return destination must match the configured FRONT_END_URL.
                 "422":
                     content:
                         application/json:

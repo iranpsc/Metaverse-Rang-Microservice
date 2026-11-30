@@ -8,5 +8,9 @@
   "unseen_events.buy_request_accepted.message": "%s accepted your request to buy feature %s.",
   "unseen_events.dynasty_member_joined.title": "New dynasty member",
   "unseen_events.dynasty_member_joined.message": "%s accepted your invitation and joined your dynasty.",
-  "unseen_events.not_found": "event not found"
+  "unseen_events.not_found": "event not found",
+  "oauth_recovery.title": "Sign-in link unavailable",
+  "oauth_recovery.message": "This sign-in link may have expired or already been used. Start a new sign-in to continue.",
+  "oauth_recovery.action": "Sign in again",
+  "unauthorized redirect": "unauthorized redirect"
 }

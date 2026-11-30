@@ -15,16 +15,60 @@ routes:
     tag: Auth
     summary: Start OAuth registration flow
     security: guest
+    responses:
+      "403":
+        description: The requested return destination must match the configured FRONT_END_URL.
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Error' }
   - path: /api/auth/redirect
     methods: [get]
     tag: Auth
     summary: Redirect to OAuth provider
     security: guest
+    params:
+      - name: browser
+        in: query
+        type: string
+        example: "1"
+        description: Set to 1 with an Accept header that prefers text/html to start a fresh login or return an existing session to the configured frontend.
+      - name: redirect_to
+        in: query
+        type: string
+        description: Optional return destination. If supplied, it must match FRONT_END_URL exactly.
+      - name: back_url
+        in: query
+        type: string
+        description: Optional return destination. If supplied, it must match FRONT_END_URL exactly.
+    responses:
+      "302":
+        description: Browser mode redirects guests to the OAuth provider with a fresh state and signed-in users to the configured frontend.
+        headers:
+          Location:
+            schema: { type: string, format: uri }
+      "403":
+        description: Unauthorized redirect or signed-in caller using the JSON login endpoint.
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Error' }
   - path: /api/auth/callback
     methods: [get]
     tag: Auth
     summary: OAuth callback handler
     security: none
+    responses:
+      "403":
+        description: The saved return destination does not match the configured FRONT_END_URL, or FRONT_END_URL is unavailable.
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Error' }
+      "422":
+        description: Invalid OAuth state. Requests that prefer text/html receive a sign-in recovery page.
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ValidationError' }
+          text/html:
+            schema: { type: string }
   - path: /api/auth/validate
     methods: [post]
     tag: Auth

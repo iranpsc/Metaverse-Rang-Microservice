@@ -294,8 +294,9 @@ func main() {
 	go func() {
 		log.Printf("Auth service listening on HTTP port %s", cfgRuntime.HTTPPort)
 		if err := handler.StartHTTPServer(handler.HTTPServerHandlers{
-			Auth:   httpAuthHandler,
-			Wallet: httpWalletHandler,
+			Auth:        httpAuthHandler,
+			Wallet:      httpWalletHandler,
+			FrontEndURL: cfgRuntime.FrontEndURL,
 		}, cfgRuntime.HTTPPort, authMiddleware, optionalAuthMiddleware, guestMiddleware); err != nil {
 			log.Fatalf("Failed to serve HTTP: %v", err)
 		}

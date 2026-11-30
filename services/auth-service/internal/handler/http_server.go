@@ -9,8 +9,9 @@ import (
 
 // HTTPServerHandlers groups Kong-facing HTTP handlers for auth-service.
 type HTTPServerHandlers struct {
-	Auth   *HTTPAuthHandler
-	Wallet *HTTPWalletHandler
+	Auth        *HTTPAuthHandler
+	Wallet      *HTTPWalletHandler
+	FrontEndURL string
 }
 
 // StartHTTPServer starts the public HTTP server (behind Kong).
@@ -31,7 +32,7 @@ func StartHTTPServer(
 	walletHandler := handlers.Wallet
 
 	mux.Handle("/api/auth/register", guestMiddleware(http.HandlerFunc(authHandler.Register)))
-	mux.Handle("/api/auth/redirect", guestMiddleware(http.HandlerFunc(authHandler.Redirect)))
+	mux.Handle("/api/auth/redirect", authHandler.OAuthRedirectHandler(guestMiddleware, optionalAuthMiddleware, handlers.FrontEndURL))
 	mux.HandleFunc("/api/auth/callback", authHandler.Callback)
 	mux.HandleFunc("/api/auth/validate", authHandler.ValidateToken)
 	mux.Handle("/api/auth/me", authMiddleware(http.HandlerFunc(authHandler.GetMe)))

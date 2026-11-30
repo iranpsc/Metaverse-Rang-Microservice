@@ -8,5 +8,9 @@
   "unseen_events.buy_request_accepted.message": "%s درخواست خرید شما برای ملک با کد %s را پذیرفت.",
   "unseen_events.dynasty_member_joined.title": "عضو جدید سلسله",
   "unseen_events.dynasty_member_joined.message": "%s دعوت شما را پذیرفت و به سلسله‌تان پیوست.",
-  "unseen_events.not_found": "رویداد یافت نشد"
+  "unseen_events.not_found": "رویداد یافت نشد",
+  "oauth_recovery.title": "پیوند ورود در دسترس نیست",
+  "oauth_recovery.message": "ممکن است این پیوند منقضی شده باشد یا قبلاً از آن استفاده کرده باشید. برای ادامه، دوباره وارد شوید.",
+  "oauth_recovery.action": "ورود دوباره",
+  "unauthorized redirect": "تغییر مسیر غیرمجاز است"
 }
