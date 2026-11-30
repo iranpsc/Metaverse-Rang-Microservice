@@ -2115,21 +2115,12 @@ schemas:
   UnseenLevelGem:
     type: object
     nullable: true
+    required: [id, level_id, name, png_file]
     properties:
       id: { type: integer, format: int64 }
       level_id: { type: integer, format: int64 }
       name: { type: string }
-      description: { type: string }
-      thread: { type: string }
-      points: { type: integer, format: int32 }
-      volume: { type: string }
-      color: { type: string }
-      has_animation: { type: boolean }
-      lines: { type: integer, format: int32 }
       png_file: { type: string }
-      fbx_file: { type: string }
-      encryption: { type: boolean }
-      designer: { type: string }
   UnseenLevelUp:
     allOf:
       - { $ref: '#/components/schemas/UnseenEventDetail' }

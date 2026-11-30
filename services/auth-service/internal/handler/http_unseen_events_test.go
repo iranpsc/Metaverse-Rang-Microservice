@@ -92,7 +92,10 @@ func (s unseenLevelsStub) GetLevelMetadata(_ context.Context, req *levels.GetLev
 		case 4:
 			response.Levels = append(response.Levels, &levels.LevelMetadata{
 				Id: 4, Slug: "level-4", Score: 4000,
-				Gem: &levels.LevelGem{Id: 14, LevelId: 4, PngFile: "https://admin.example/uploads/gems/level-4.png"},
+				Gem: &levels.LevelGem{
+					Id: 14, LevelId: 4, Name: "Emerald", Description: "Full level gem",
+					PngFile: "https://admin.example/uploads/gems/level-4.png",
+				},
 			})
 		}
 	}
@@ -232,7 +235,7 @@ func TestUnseenEventCalendar(t *testing.T) {
 		if err != nil || !strings.Contains(string(data), test.date) || !strings.Contains(string(data), test.message) ||
 			strings.Contains(string(data), `"reward"`) || !strings.Contains(string(data), `"previous_level":null`) ||
 			!strings.Contains(string(data), `"new_level":{"id":4,"slug":"level-4"}`) ||
-			!strings.Contains(string(data), `"png_file":"https://admin.example/uploads/gems/level-4.png"`) {
+			!strings.Contains(string(data), `"gem":{"id":14,"level_id":4,"name":"Emerald","png_file":"https://admin.example/uploads/gems/level-4.png"}`) {
 			t.Fatalf("%s event = %s, %v", test.locale, data, err)
 		}
 	}

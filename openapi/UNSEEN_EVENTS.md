@@ -21,7 +21,7 @@ The score is the threshold of the level reached in the event. Level metadata is 
 The following objects show English responses. For Persian, use the same object shape with the Persian `message` and Jalali `occurred_at` shown in the table.
 
 ```json
-{"id":"535","type":"level_up","message":"Congratulations! You advanced from Level 3 to Level 4.","occurred_at":"1403/01/01 01:30:01","previous_level":{"id":3,"slug":"level-3"},"new_level":{"id":4,"slug":"level-4"},"gem":{"id":14,"level_id":4,"name":"Emerald","description":"Gem for reaching Level 4.","color":"Green","png_file":"https://cdn.example.com/level-gems/level-4.png"}}
+{"id":"535","type":"level_up","message":"Congratulations! You advanced from Level 3 to Level 4.","occurred_at":"1403/01/01 01:30:01","previous_level":{"id":3,"slug":"level-3"},"new_level":{"id":4,"slug":"level-4"},"gem":{"id":14,"level_id":4,"name":"Emerald","png_file":"https://cdn.example.com/level-gems/level-4.png"}}
 ```
 
 ```json
@@ -49,4 +49,4 @@ The following objects show English responses. For Persian, use the same object s
 
 Deploy the levels service with the `GetLevelMetadata` RPC before deploying the auth service that uses it for level-up events. Both the level gem endpoint and unseen-event responses use the levels service's `APP_URL` (falling back to `ADMIN_PANEL_URL`) for relative gem image paths.
 
-Apply the `citizen_unseen_events` migration before deploying the API, Go producers, or Laravel promotion change. Deploy the commercial wallet mutation ledger and the internal `SettleFeaturePurchase` RPC before deploying the updated marketplace. A marketplace retry with the same parties and amounts reuses the existing settlement if the previous attempt paid the wallets before the sale committed. The queue starts recording new events at deployment.
+Apply the `citizen_unseen_events` migration before deploying the API, Go producers, or Laravel promotion change. Apply the `wallet_mutation_operations` migration before enabling admin promotion rewards. Deploy the commercial service with the wallet mutation ledger and the internal `SettleFeaturePurchase` RPC before deploying the updated marketplace. A marketplace retry with the same parties and amounts reuses the existing settlement if the previous attempt paid the wallets before the sale committed. The queue starts recording new events at deployment.

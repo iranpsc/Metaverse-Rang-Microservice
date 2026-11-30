@@ -49,6 +49,13 @@ type unseenLevelReference struct {
 	Slug *string `json:"slug"`
 }
 
+type unseenLevelGem struct {
+	ID      uint64 `json:"id"`
+	LevelID uint64 `json:"level_id"`
+	Name    string `json:"name"`
+	PNGFile string `json:"png_file"`
+}
+
 func (h *HTTPAuthHandler) ListUnseenEvents(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	user, err := middleware.GetUserFromRequest(r)
@@ -202,7 +209,10 @@ func (h *HTTPAuthHandler) marshalUnseenEvent(ctx context.Context, record unseene
 		if previous := promotion.PreviousLevel; previous != nil {
 			fields["previous_level"] = levelReference(previous.ID, metadata[previous.ID])
 		}
-		fields["gem"] = level.GetGem()
+		fields["gem"] = nil
+		if gem := level.GetGem(); gem != nil {
+			fields["gem"] = unseenLevelGem{ID: gem.Id, LevelID: gem.LevelId, Name: gem.Name, PNGFile: gem.PngFile}
+		}
 		delete(fields, "reward")
 	}
 	return json.Marshal(fields)

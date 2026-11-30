@@ -7831,38 +7831,21 @@ components:
         UnseenLevelGem:
             nullable: true
             properties:
-                color:
-                    type: string
-                description:
-                    type: string
-                designer:
-                    type: string
-                encryption:
-                    type: boolean
-                fbx_file:
-                    type: string
-                has_animation:
-                    type: boolean
                 id:
                     format: int64
                     type: integer
                 level_id:
                     format: int64
                     type: integer
-                lines:
-                    format: int32
-                    type: integer
                 name:
                     type: string
                 png_file:
                     type: string
-                points:
-                    format: int32
-                    type: integer
-                thread:
-                    type: string
-                volume:
-                    type: string
+            required:
+                - id
+                - level_id
+                - name
+                - png_file
             type: object
         UnseenLevelUp:
             allOf:
