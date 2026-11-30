@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"fmt"
 	"strings"
+	"time"
 
 	"metarang/dynasty-service/internal/models"
+	"metarang/shared/pkg/unseenevents"
 )
 
 type JoinRequestRepository struct {
@@ -158,25 +160,86 @@ func (r *JoinRequestRepository) GetReceivedRequests(ctx context.Context, userID 
 
 // UpdateJoinRequestStatus updates the status of a join request
 func (r *JoinRequestRepository) UpdateJoinRequestStatus(ctx context.Context, id uint64, status int16) error {
-	query := `UPDATE join_requests SET status = ?, updated_at = NOW() WHERE id = ?`
+	query := `UPDATE join_requests SET status = ?, updated_at = NOW() WHERE id = ? AND status = 0`
 
-	_, err := r.db.ExecContext(ctx, query, status, id)
+	result, err := r.db.ExecContext(ctx, query, status, id)
 	if err != nil {
 		return fmt.Errorf("failed to update join request status: %w", err)
 	}
 
-	return nil
+	return requirePendingChange(result)
+}
+
+// AcceptInvitation commits the membership and its event together. A prize
+// failure is returned separately because awarding prizes is best effort.
+func (r *JoinRequestRepository) AcceptInvitation(
+	ctx context.Context, request *models.JoinRequest, member *models.FamilyMember,
+	event unseenevents.DynastyMembership, prizeID uint64, prizeMessage string,
+) (prizeErr error, err error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to update request status: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	result, err := tx.ExecContext(ctx, `
+		UPDATE join_requests SET status = 1, updated_at = NOW()
+		WHERE id = ? AND to_user = ? AND status = 0`, request.ID, request.ToUser)
+	if err != nil {
+		return nil, fmt.Errorf("failed to update request status: %w", err)
+	}
+	if err := requirePendingChange(result); err != nil {
+		return nil, err
+	}
+	// Dynasties have no custom name. Their owner's display name identifies them.
+	if err := tx.QueryRowContext(ctx, `
+		SELECT inviter.name, invitee.code, invitee.name
+		FROM users inviter JOIN users invitee ON invitee.id = ?
+		WHERE inviter.id = ?`, request.ToUser, request.FromUser).
+		Scan(&event.DynastyName, &event.Member.Code, &event.Member.Name); err != nil {
+		return nil, fmt.Errorf("failed to get invitation participants: %w", err)
+	}
+	if err := createFamilyMember(ctx, tx, member); err != nil {
+		return nil, fmt.Errorf("failed to add family member: %w", err)
+	}
+	if prizeID != 0 {
+		if _, err := tx.ExecContext(ctx, "SAVEPOINT dynasty_prize"); err != nil {
+			return nil, err
+		}
+		prizeErr = awardPrize(ctx, tx, request.FromUser, prizeID, prizeMessage)
+		if prizeErr != nil {
+			if _, err := tx.ExecContext(ctx, "ROLLBACK TO SAVEPOINT dynasty_prize"); err != nil {
+				return prizeErr, err
+			}
+			event.Reward = nil
+		}
+	}
+	if err := unseenevents.Insert(ctx, tx, request.FromUser, unseenevents.DynastyMemberJoined, request.ID, time.Now(), event); err != nil {
+		return prizeErr, fmt.Errorf("failed to record dynasty membership event: %w", err)
+	}
+	return prizeErr, tx.Commit()
 }
 
 // DeleteJoinRequest deletes a join request
 func (r *JoinRequestRepository) DeleteJoinRequest(ctx context.Context, id uint64) error {
-	query := `DELETE FROM join_requests WHERE id = ?`
+	query := `DELETE FROM join_requests WHERE id = ? AND status = 0`
 
-	_, err := r.db.ExecContext(ctx, query, id)
+	result, err := r.db.ExecContext(ctx, query, id)
 	if err != nil {
 		return fmt.Errorf("failed to delete join request: %w", err)
 	}
 
+	return requirePendingChange(result)
+}
+
+func requirePendingChange(result sql.Result) error {
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return sql.ErrNoRows
+	}
 	return nil
 }
 

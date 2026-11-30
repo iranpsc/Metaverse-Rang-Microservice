@@ -98,9 +98,6 @@ func TestJoinRequestService_AcceptJoinRequest(t *testing.T) {
 				AddRow(requestID, fromUserID, toUserID, 0, "offspring", "Test", time.Now(), time.Now()))
 
 		// Update status
-		mock.ExpectExec("UPDATE join_requests SET status").
-			WithArgs(1, requestID).
-			WillReturnResult(sqlmock.NewResult(0, 1))
 
 		// Get dynasty
 		mock.ExpectQuery("SELECT id, user_id, feature_id").
@@ -114,10 +111,33 @@ func TestJoinRequestService_AcceptJoinRequest(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"id", "dynasty_id", "created_at", "updated_at"}).
 				AddRow(1, 1, time.Now(), time.Now()))
 
-		// Add family member
+		// Load the prize before committing the membership and unseen event.
+		now := time.Now()
+		mock.ExpectQuery("FROM dynasty_prizes").
+			WithArgs("offspring").
+			WillReturnRows(sqlmock.NewRows([]string{"id", "member", "satisfaction", "introduction_profit_increase", "accumulated_capital_reserve", "data_storage", "psc", "created_at", "updated_at"}).
+				AddRow(8, "offspring", 0.1, 0.2, 0.3, 0.4, 1000, now, now))
+		mock.ExpectQuery("SELECT message FROM dynasty_messages").
+			WithArgs("requester_accept_message").
+			WillReturnRows(sqlmock.NewRows([]string{"message"}).AddRow(""))
+		mock.ExpectBegin()
+		mock.ExpectExec("UPDATE join_requests SET status").
+			WithArgs(requestID, toUserID).
+			WillReturnResult(sqlmock.NewResult(0, 1))
+		mock.ExpectQuery("SELECT inviter.name, invitee.code, invitee.name").
+			WithArgs(toUserID, fromUserID).
+			WillReturnRows(sqlmock.NewRows([]string{"name", "code", "name"}).AddRow("Inviter", "C2", "Invitee"))
 		mock.ExpectExec("INSERT INTO family_members").
 			WithArgs(sqlmock.AnyArg(), toUserID, "offspring").
 			WillReturnResult(sqlmock.NewResult(1, 1))
+		mock.ExpectExec("SAVEPOINT dynasty_prize").WillReturnResult(sqlmock.NewResult(0, 0))
+		mock.ExpectExec("INSERT INTO received_prizes").
+			WithArgs(fromUserID, uint64(8), sqlmock.AnyArg()).
+			WillReturnResult(sqlmock.NewResult(1, 1))
+		mock.ExpectExec("INSERT INTO citizen_unseen_events").
+			WithArgs(fromUserID, "dynasty_member_joined", requestID, sqlmock.AnyArg(), sqlmock.AnyArg()).
+			WillReturnResult(sqlmock.NewResult(1, 1))
+		mock.ExpectCommit()
 
 		// Check user ages
 		mock.ExpectQuery("SELECT TIMESTAMPDIFF").
@@ -137,18 +157,6 @@ func TestJoinRequestService_AcceptJoinRequest(t *testing.T) {
 		mock.ExpectExec("UPDATE children_permissions").
 			WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), toUserID).
 			WillReturnResult(sqlmock.NewResult(0, 1))
-
-		now := time.Now()
-		mock.ExpectQuery("FROM dynasty_prizes").
-			WithArgs("offspring").
-			WillReturnRows(sqlmock.NewRows([]string{"id", "member", "satisfaction", "introduction_profit_increase", "accumulated_capital_reserve", "data_storage", "psc", "created_at", "updated_at"}).
-				AddRow(8, "offspring", 0.1, 0.2, 0.3, 0.4, 1000, now, now))
-		mock.ExpectQuery("SELECT message FROM dynasty_messages").
-			WithArgs("requester_accept_message").
-			WillReturnRows(sqlmock.NewRows([]string{"message"}).AddRow(""))
-		mock.ExpectExec("INSERT INTO received_prizes").
-			WithArgs(fromUserID, uint64(8), sqlmock.AnyArg()).
-			WillReturnResult(sqlmock.NewResult(1, 1))
 
 		err := service.AcceptJoinRequest(ctx, requestID, toUserID)
 		require.NoError(t, err)

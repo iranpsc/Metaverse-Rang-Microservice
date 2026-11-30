@@ -54,7 +54,8 @@ func (h *MarketplaceHandler) BuyFeature(ctx context.Context, req *pb.BuyFeatureR
 		if strings.Contains(err.Error(), "not found") {
 			return nil, status.Errorf(codes.NotFound, "feature not found: %v", err)
 		}
-		if strings.Contains(err.Error(), "خطایی") || strings.Contains(err.Error(), "campaign") {
+		if strings.Contains(err.Error(), "خطایی") || strings.Contains(err.Error(), "campaign") ||
+			err.Error() == "feature is not for sale" || err.Error() == "feature listing changed during purchase" {
 			return nil, status.Errorf(codes.FailedPrecondition, "purchase failed: %v", err)
 		}
 		return nil, status.Errorf(codes.Internal, "failed to buy feature: %v", err)

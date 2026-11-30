@@ -426,9 +426,6 @@ func TestJoinRequestService_AcceptJoinRequest_NotifiesWithAcceptType_UsesNotific
 		WithArgs(requestID).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "from_user", "to_user", "status", "relationship", "message", "created_at", "updated_at"}).
 			AddRow(requestID, fromUserID, toUserID, 0, "brother", "hi", now, now))
-	mock.ExpectExec("UPDATE join_requests SET status").
-		WithArgs(1, requestID).
-		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectQuery("SELECT id, user_id, feature_id").
 		WithArgs(fromUserID).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "user_id", "feature_id", "created_at", "updated_at"}).
@@ -437,9 +434,20 @@ func TestJoinRequestService_AcceptJoinRequest_NotifiesWithAcceptType_UsesNotific
 		WithArgs(uint64(1)).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "dynasty_id", "created_at", "updated_at"}).
 			AddRow(1, 1, now, now))
+	mock.ExpectBegin()
+	mock.ExpectExec("UPDATE join_requests SET status").
+		WithArgs(requestID, toUserID).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery("SELECT inviter.name, invitee.code, invitee.name").
+		WithArgs(toUserID, fromUserID).
+		WillReturnRows(sqlmock.NewRows([]string{"name", "code", "name"}).AddRow("Inviter", "C2", "Invitee"))
 	mock.ExpectExec("INSERT INTO family_members").
 		WithArgs(sqlmock.AnyArg(), toUserID, "brother").
 		WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectExec("INSERT INTO citizen_unseen_events").
+		WithArgs(fromUserID, "dynasty_member_joined", requestID, sqlmock.AnyArg(), sqlmock.AnyArg()).
+		WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectCommit()
 	mock.ExpectQuery("SELECT TIMESTAMPDIFF").
 		WithArgs(fromUserID).
 		WillReturnRows(sqlmock.NewRows([]string{"is_under_18"}).AddRow(false))
@@ -500,9 +508,6 @@ func TestJoinRequestService_AcceptJoinRequest_EmptyTemplates_UsesFallbackMessage
 		WithArgs(requestID).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "from_user", "to_user", "status", "relationship", "message", "created_at", "updated_at"}).
 			AddRow(requestID, fromUserID, toUserID, 0, "brother", "hi", now, now))
-	mock.ExpectExec("UPDATE join_requests SET status").
-		WithArgs(1, requestID).
-		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectQuery("SELECT id, user_id, feature_id").
 		WithArgs(fromUserID).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "user_id", "feature_id", "created_at", "updated_at"}).
@@ -511,9 +516,20 @@ func TestJoinRequestService_AcceptJoinRequest_EmptyTemplates_UsesFallbackMessage
 		WithArgs(uint64(1)).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "dynasty_id", "created_at", "updated_at"}).
 			AddRow(1, 1, now, now))
+	mock.ExpectBegin()
+	mock.ExpectExec("UPDATE join_requests SET status").
+		WithArgs(requestID, toUserID).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery("SELECT inviter.name, invitee.code, invitee.name").
+		WithArgs(toUserID, fromUserID).
+		WillReturnRows(sqlmock.NewRows([]string{"name", "code", "name"}).AddRow("Inviter", "C2", "Invitee"))
 	mock.ExpectExec("INSERT INTO family_members").
 		WithArgs(sqlmock.AnyArg(), toUserID, "brother").
 		WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectExec("INSERT INTO citizen_unseen_events").
+		WithArgs(fromUserID, "dynasty_member_joined", requestID, sqlmock.AnyArg(), sqlmock.AnyArg()).
+		WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectCommit()
 	mock.ExpectQuery("SELECT TIMESTAMPDIFF").
 		WithArgs(fromUserID).
 		WillReturnRows(sqlmock.NewRows([]string{"is_under_18"}).AddRow(false))

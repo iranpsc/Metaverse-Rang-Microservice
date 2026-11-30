@@ -114,7 +114,8 @@ func main() {
 	activityService := service.NewActivityService(activityRepo, userLogRepo, levelRepo, commercialClient)
 
 	// Initialize gRPC handlers
-	levelHandler := handler.NewLevelHandler(levelService)
+	appURL := getEnv("APP_URL", adminPanelURL)
+	levelHandler := handler.NewLevelHandler(levelService, appURL)
 	activityHandler := handler.NewActivityHandler(activityService)
 
 	// Create gRPC server with interceptors
@@ -145,7 +146,6 @@ func main() {
 		log.Fatal("Failed to listen", "error", err, "port", port)
 	}
 
-	appURL := getEnv("APP_URL", adminPanelURL)
 	httpHandler := handler.NewHTTPLevelHandler(levelHandler, appURL)
 	httpPort := getEnv("HTTP_PORT", "8061")
 

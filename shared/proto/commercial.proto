@@ -13,6 +13,7 @@ service WalletService {
   rpc CreateWallet(CreateWalletRequest) returns (WalletResponse);
   rpc DeductBalance(DeductBalanceRequest) returns (DeductBalanceResponse);
   rpc AddBalance(AddBalanceRequest) returns (AddBalanceResponse);
+  rpc SettleFeaturePurchase(SettleFeaturePurchaseRequest) returns (google.protobuf.Empty);
   rpc LockBalance(LockBalanceRequest) returns (google.protobuf.Empty);
   rpc UnlockBalance(UnlockBalanceRequest) returns (google.protobuf.Empty);
 }
@@ -113,6 +114,7 @@ message DeductBalanceRequest {
   uint64 user_id = 1;
   string asset = 2;  // psc, irr, red, blue, yellow
   double amount = 3;
+  string idempotency_key = 4; // optional; required for retry-safe callers
 }
 
 message DeductBalanceResponse {
@@ -125,12 +127,23 @@ message AddBalanceRequest {
   uint64 user_id = 1;
   string asset = 2;
   double amount = 3;
+  string idempotency_key = 4; // optional; required for retry-safe callers
 }
 
 message AddBalanceResponse {
   bool success = 1;
   string message = 2;
   WalletResponse wallet = 3;
+}
+
+message SettleFeaturePurchaseRequest {
+  string idempotency_key = 1;
+  uint64 buyer_id = 2;
+  uint64 seller_id = 3;
+  double buyer_psc = 4;
+  double buyer_irr = 5;
+  double seller_psc = 6;
+  double seller_irr = 7;
 }
 
 message LockBalanceRequest {

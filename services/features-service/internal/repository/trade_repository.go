@@ -20,12 +20,28 @@ func NewTradeRepository(db *sql.DB) *TradeRepository {
 
 // Create creates a new trade record
 func (r *TradeRepository) Create(ctx context.Context, featureID, buyerID, sellerID uint64, irrAmount, pscAmount float64) (uint64, error) {
+	return createTrade(ctx, r.db, featureID, buyerID, sellerID, irrAmount, pscAmount)
+}
+
+func (r *TradeRepository) CreateWithTx(ctx context.Context, tx *sql.Tx, featureID, buyerID, sellerID uint64, irrAmount, pscAmount float64) (uint64, error) {
+	return createTrade(ctx, tx, featureID, buyerID, sellerID, irrAmount, pscAmount)
+}
+
+func (r *TradeRepository) LastTradeID(ctx context.Context, tx *sql.Tx, featureID uint64) (uint64, error) {
+	var id uint64
+	err := tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(id), 0) FROM trades WHERE feature_id = ?", featureID).Scan(&id)
+	return id, err
+}
+
+func createTrade(ctx context.Context, db interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}, featureID, buyerID, sellerID uint64, irrAmount, pscAmount float64) (uint64, error) {
 	query := `
 		INSERT INTO trades (feature_id, buyer_id, seller_id, type, irr_amount, psc_amount, date, created_at, updated_at)
 		VALUES (?, ?, ?, 'trade', ?, ?, NOW(), NOW(), NOW())
 	`
 
-	result, err := r.db.ExecContext(ctx, query, featureID, buyerID, sellerID, irrAmount, pscAmount)
+	result, err := db.ExecContext(ctx, query, featureID, buyerID, sellerID, irrAmount, pscAmount)
 	if err != nil {
 		return 0, err
 	}

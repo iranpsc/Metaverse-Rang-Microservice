@@ -15,6 +15,7 @@ type levelRepository interface {
 	GetAllLevels(ctx context.Context) ([]*pb.Level, error)
 	FindByID(ctx context.Context, id uint64) (*pb.Level, error)
 	FindBySlug(ctx context.Context, slug string) (*pb.Level, error)
+	GetLevelMetadata(ctx context.Context, ids []uint64) ([]*pb.LevelMetadata, error)
 	GetLevelGeneralInfo(ctx context.Context, levelID uint64) (*pb.LevelGeneralInfo, error)
 	GetLevelGem(ctx context.Context, levelID uint64) (*pb.LevelGem, error)
 	GetLevelGift(ctx context.Context, levelID uint64) (*pb.LevelGift, error)
@@ -100,6 +101,10 @@ func (s *LevelService) GetLevel(ctx context.Context, levelID uint64, levelSlug s
 		return s.levelRepo.FindByID(ctx, levelID)
 	}
 	return s.levelRepo.FindBySlug(ctx, levelSlug)
+}
+
+func (s *LevelService) GetLevelMetadata(ctx context.Context, ids []uint64) ([]*pb.LevelMetadata, error) {
+	return s.levelRepo.GetLevelMetadata(ctx, ids)
 }
 
 // GetLevelGeneralInfo retrieves general info for a level

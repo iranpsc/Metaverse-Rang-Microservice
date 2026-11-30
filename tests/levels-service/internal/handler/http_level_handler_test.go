@@ -48,7 +48,7 @@ func (a *levelAPIAdapter) GetLevelPrizes(ctx context.Context, req *pb.GetLevelPr
 
 func newHTTPHandler(repo *testutil.MockLevelRepository, appURL string) *handler.HTTPLevelHandler {
 	svc := service.NewLevelService(repo, &testutil.MockUserLogRepository{}, &testutil.MockCommercialClient{})
-	grpcH := handler.NewLevelHandler(svc)
+	grpcH := handler.NewLevelHandler(svc, "")
 	return handler.NewHTTPLevelHandler(&levelAPIAdapter{grpcH}, appURL)
 }
 

@@ -6,7 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"metarang/features-service/internal/client"
 	"metarang/features-service/internal/constants"
@@ -14,8 +18,10 @@ import (
 	"metarang/features-service/internal/metrics"
 	"metarang/features-service/internal/models"
 	"metarang/features-service/internal/repository"
+	commercialpb "metarang/shared/pb/commercial"
 	pb "metarang/shared/pb/features"
 	"metarang/shared/pkg/logger"
+	"metarang/shared/pkg/unseenevents"
 )
 
 // MarketplaceService implements marketplace logic with gRPC cross-service calls
@@ -104,7 +110,7 @@ func (s *MarketplaceService) BuyFeature(ctx context.Context, featureID, buyerID 
 		if err := s.buyFromRGB(ctx, feature, properties, buyerID); err != nil {
 			return nil, err
 		}
-	} else {
+	} else if feature.OwnerID != buyerID {
 		if err := s.buyFromUser(ctx, feature, properties, buyerID); err != nil {
 			return nil, err
 		}
@@ -383,6 +389,9 @@ func (s *MarketplaceService) buyFromRGB(ctx context.Context, feature *models.Fea
 
 // buyFromUser - Path C with gRPC wallet operations and transactions
 func (s *MarketplaceService) buyFromUser(ctx context.Context, feature *models.Feature, properties *models.FeatureProperties, buyerID uint64) error {
+	if constants.IsSoldAndNotPriced(properties.RGB) || constants.IsNotAllowedToBeSold(properties.RGB) {
+		return fmt.Errorf("feature is not for sale")
+	}
 	// Check underpriced restriction
 	if err := s.checkUnderpricedRestriction(ctx, feature, properties); err != nil {
 		return err
@@ -417,55 +426,38 @@ func (s *MarketplaceService) buyFromUser(ctx context.Context, feature *models.Fe
 	platformFeePSC := constants.CalculatePlatformFee(pricePSC)
 	platformFeeIRR := constants.CalculatePlatformFee(priceIRR)
 
-	// Check buyer balance via gRPC (buyer pays listed price + 5% fee for each asset)
-	hasPSC, err := s.commercialClient.CheckBalance(ctx, buyerID, "psc", buyerChargePSC)
+	rgbUserID, rgbErr := s.getRGBUserID(ctx)
+	// Stage the trade, owner change, and event before touching wallet balances.
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("failed to check PSC balance: %w", err)
+		return err
 	}
-	hasIRR, err := s.commercialClient.CheckBalance(ctx, buyerID, "irr", buyerChargeIRR)
+	defer func() { _ = tx.Rollback() }()
+	if err := s.featureRepo.VerifySaleOwner(ctx, tx, feature.ID, feature.OwnerID); err != nil {
+		return err
+	}
+	if err := s.propertiesRepo.VerifySaleListing(ctx, tx, properties); err != nil {
+		return err
+	}
+	previousTradeID, err := s.tradeRepo.LastTradeID(ctx, tx, feature.ID)
 	if err != nil {
-		return fmt.Errorf("failed to check IRR balance: %w", err)
-	}
-	if !hasPSC || !hasIRR {
-		return fmt.Errorf("موجودی شما کافی نمی باشد")
-	}
-
-	// Deduct from buyer via gRPC
-	if err := s.commercialClient.DeductBalance(ctx, buyerID, "psc", buyerChargePSC); err != nil {
 		return err
 	}
-	if err := s.commercialClient.DeductBalance(ctx, buyerID, "irr", buyerChargeIRR); err != nil {
-		// Rollback PSC
-		_ = s.commercialClient.AddBalance(ctx, buyerID, "psc", buyerChargePSC)
-		return err
-	}
-
-	// Pay seller via gRPC
-	if err := s.commercialClient.AddBalance(ctx, feature.OwnerID, "psc", sellerPayPSC); err != nil {
-		return err
-	}
-	if err := s.commercialClient.AddBalance(ctx, feature.OwnerID, "irr", sellerPayIRR); err != nil {
-		return err
-	}
-
-	// Pay RGB platform via gRPC
-	rgbUserID, err := s.getRGBUserID(ctx)
-	if err == nil {
-		_ = s.commercialClient.AddBalance(ctx, rgbUserID, "psc", platformFeePSC)
-		_ = s.commercialClient.AddBalance(ctx, rgbUserID, "irr", platformFeeIRR)
-	}
-
+	// A retry after a rolled-back sale sees the same previous trade.
+	settlementKey := featureSettlementKey(feature.ID, previousTradeID)
 	// Create trade
-	tradeID, err := s.tradeRepo.Create(ctx, feature.ID, buyerID, feature.OwnerID, priceIRR, pricePSC)
+	tradeID, err := s.tradeRepo.CreateWithTx(ctx, tx, feature.ID, buyerID, feature.OwnerID, priceIRR, pricePSC)
 	if err != nil {
 		return err
 	}
 
 	// Create commission via direct SQL (Commercial service doesn't have commission endpoint yet)
-	_ = s.createCommission(ctx, tradeID, platformFeePSC, platformFeeIRR)
+	if err := s.createCommissionWithTx(ctx, tx, tradeID, platformFeePSC, platformFeeIRR); err != nil {
+		return fmt.Errorf("failed to create commission: %w", err)
+	}
 
 	// Transfer ownership
-	if err := s.featureRepo.UpdateOwner(ctx, feature.ID, buyerID); err != nil {
+	if err := s.featureRepo.UpdateOwnerWithTx(ctx, tx, feature.ID, buyerID); err != nil {
 		return err
 	}
 
@@ -476,8 +468,39 @@ func (s *MarketplaceService) buyFromUser(ctx context.Context, feature *models.Fe
 	}
 
 	newStatus := constants.ChangeStatusToSoldAndNotPriced(properties.Karbari)
-	if err := s.propertiesRepo.UpdateStatus(ctx, feature.ID, newStatus, buyerName, "", pricingLimit); err != nil {
+	if err := s.propertiesRepo.UpdateStatusWithTx(ctx, tx, feature.ID, newStatus, buyerName, "", pricingLimit); err != nil {
 		return err
+	}
+	if err := s.buyRequestRepo.CancelAllForFeatureWithTx(ctx, tx, feature.ID); err != nil {
+		return fmt.Errorf("failed to cancel pending buy requests: %w", err)
+	}
+	if err := s.sellRequestRepo.UpdateAllForFeatureToCompletedWithTx(ctx, tx, feature.ID); err != nil {
+		return fmt.Errorf("failed to update sell requests: %w", err)
+	}
+
+	if err := s.tradeRepo.RecordSaleEvents(ctx, tx, tradeID, 0, buyerID, feature.OwnerID, unseenevents.Trade{
+		FeatureID: feature.ID, FeatureCode: properties.ID,
+		PricePSC: tradePrice(properties.PricePSC), PriceIRR: tradePrice(properties.PriceIRR),
+	}); err != nil {
+		return fmt.Errorf("failed to record feature sale event: %w", err)
+	}
+
+	if err := s.commercialClient.SettleFeaturePurchase(ctx, &commercialpb.SettleFeaturePurchaseRequest{
+		IdempotencyKey: settlementKey, BuyerId: buyerID, SellerId: feature.OwnerID,
+		BuyerPsc: buyerChargePSC, BuyerIrr: buyerChargeIRR, SellerPsc: sellerPayPSC, SellerIrr: sellerPayIRR,
+	}); err != nil {
+		if status.Code(err) == codes.FailedPrecondition {
+			return fmt.Errorf("موجودی شما کافی نمی باشد")
+		}
+		return fmt.Errorf("failed to settle feature purchase: %w", err)
+	}
+	if rgbErr == nil {
+		_ = s.creditSaleWallet(ctx, settlementKey+":platform", rgbUserID, "psc", platformFeePSC)
+		_ = s.creditSaleWallet(ctx, settlementKey+":platform", rgbUserID, "irr", platformFeeIRR)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("failed to commit feature sale: %w", err)
 	}
 
 	// Transfer hourly profit
@@ -497,16 +520,6 @@ func (s *MarketplaceService) buyFromUser(ctx context.Context, feature *models.Fe
 	// Transfer profit to new owner
 	if err := s.hourlyProfitRepo.TransferProfitToNewOwner(ctx, feature.ID, feature.OwnerID, buyerID, constants.GetColor(properties.Karbari), withdrawProfitDays); err != nil {
 		s.log.Error("Failed to transfer hourly profit", "error", err)
-	}
-
-	// Cancel all pending buy requests
-	if err := s.buyRequestRepo.CancelAllForFeature(ctx, feature.ID); err != nil {
-		s.log.Error("Failed to cancel buy requests", "error", err)
-	}
-
-	// Update sell requests
-	if err := s.sellRequestRepo.UpdateAllForFeatureToCompleted(ctx, feature.ID); err != nil {
-		s.log.Error("Failed to update sell requests", "error", err)
 	}
 
 	s.log.Info("Feature purchased from user",
@@ -600,16 +613,29 @@ func (s *MarketplaceService) getRGBUserID(ctx context.Context) (uint64, error) {
 	return rgbID, err
 }
 
-func (s *MarketplaceService) createCommission(ctx context.Context, tradeID uint64, psc, irr float64) error {
-	query := "INSERT INTO comissions (trade_id, psc, irr, created_at, updated_at) VALUES (?, ?, ?, NOW(), NOW())"
-	_, err := s.db.ExecContext(ctx, query, tradeID, psc, irr)
-	return err
-}
-
 func (s *MarketplaceService) createCommissionWithTx(ctx context.Context, tx *sql.Tx, tradeID uint64, psc, irr float64) error {
 	query := "INSERT INTO comissions (trade_id, psc, irr, created_at, updated_at) VALUES (?, ?, ?, NOW(), NOW())"
 	_, err := tx.ExecContext(ctx, query, tradeID, psc, irr)
 	return err
+}
+
+func tradePrice(amount string) string {
+	value := strings.TrimSpace(amount)
+	if value == "" {
+		return "0"
+	}
+	return value
+}
+
+func featureSettlementKey(featureID, previousTradeID uint64) string {
+	return fmt.Sprintf("feature-purchase:%d:%d", featureID, previousTradeID)
+}
+
+func (s *MarketplaceService) creditSaleWallet(ctx context.Context, key string, userID uint64, asset string, amount float64) error {
+	if amount == 0 {
+		return nil
+	}
+	return s.commercialClient.AddBalanceWithIdempotencyKey(ctx, userID, asset, amount, key+":"+asset)
 }
 
 func parseFloat(s string) float64 {
@@ -748,7 +774,6 @@ func (s *MarketplaceService) SendBuyRequest(ctx context.Context, req *pb.SendBuy
 // Note: This operation involves both gRPC wallet operations and DB updates.
 // Wallet operations via gRPC cannot be rolled back if DB operations fail.
 // If DB operations fail after wallet operations, manual reconciliation may be needed.
-// TODO: Implement full transaction support with repository WithTx methods for atomicity.
 func (s *MarketplaceService) AcceptBuyRequest(ctx context.Context, requestID, sellerID uint64) (*models.BuyFeatureRequest, error) {
 	// Get buy request
 	buyRequest, err := s.buyRequestRepo.FindByID(ctx, requestID)
@@ -787,32 +812,24 @@ func (s *MarketplaceService) AcceptBuyRequest(ctx context.Context, requestID, se
 	pscFee := constants.CalculateFee(pscAmount)
 	irrFee := constants.CalculateFee(irrAmount)
 
-	// Perform wallet operations via gRPC first (these cannot be rolled back)
+	var rgbUserID uint64
+	var rgbErr error
+	var oldProfit *models.FeatureHourlyProfit
 	if s.commercialClient != nil {
-		// Pay seller via gRPC (price - fee)
-		if err := s.commercialClient.AddBalance(ctx, sellerID, "psc", pscAmount-pscFee); err != nil {
-			return nil, fmt.Errorf("failed to pay seller PSC: %w", err)
-		}
-		if err := s.commercialClient.AddBalance(ctx, sellerID, "irr", irrAmount-irrFee); err != nil {
-			// Attempt rollback of PSC (best effort)
-			_ = s.commercialClient.DeductBalance(ctx, sellerID, "psc", pscAmount-pscFee)
-			return nil, fmt.Errorf("failed to pay seller IRR: %w", err)
-		}
+		rgbUserID, rgbErr = s.getRGBUserID(ctx)
+		oldProfit, _ = s.hourlyProfitRepo.GetByFeatureAndUser(ctx, feature.ID, sellerID)
+	}
 
-		// Pay RGB platform via gRPC (fee × 2)
-		rgbUserID, err := s.getRGBUserID(ctx)
-		if err == nil {
-			_ = s.commercialClient.AddBalance(ctx, rgbUserID, "psc", pscFee*2)
-			_ = s.commercialClient.AddBalance(ctx, rgbUserID, "irr", irrFee*2)
-		}
+	buyerName := s.getUserName(ctx, buyRequest.BuyerID)
+	isUnder18 := s.isUserUnder18(ctx, buyRequest.BuyerID)
+	pricingLimit := constants.DefaultPublicPricingLimit
+	if isUnder18 {
+		pricingLimit = constants.DefaultUnder18PricingLimit
+	}
 
-		// Transfer hourly profit to seller if any
-		oldProfit, _ := s.hourlyProfitRepo.GetByFeatureAndUser(ctx, feature.ID, sellerID)
-		if oldProfit != nil && oldProfit.Amount > 0 {
-			if err := s.commercialClient.AddBalance(ctx, sellerID, oldProfit.Asset, oldProfit.Amount); err != nil {
-				s.log.Warn("Failed to transfer profit to seller", "error", err)
-			}
-		}
+	withdrawProfitDays, _ := s.getUserVariableWithdrawProfit(ctx, buyRequest.BuyerID)
+	if withdrawProfitDays == 0 {
+		withdrawProfitDays = 10
 	}
 
 	// Wrap all DB operations in a transaction for atomicity
@@ -822,17 +839,23 @@ func (s *MarketplaceService) AcceptBuyRequest(ctx context.Context, requestID, se
 	}
 	defer func() { _ = tx.Rollback() }() // Auto-rollback if not committed
 
-	// Create trade within transaction
-	// Note: We need to use a transaction-aware version or execute directly
-	tradeID, err := s.tradeRepo.Create(ctx, buyRequest.FeatureID, buyRequest.BuyerID, sellerID, irrAmount, pscAmount)
+	if err := s.featureRepo.VerifySaleOwner(ctx, tx, feature.ID, sellerID); err != nil {
+		return nil, err
+	}
+	pricePSC, priceIRR, err := s.buyRequestRepo.LockPendingRequestPrices(ctx, tx, requestID)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create trade: %w", err)
+		return nil, err
 	}
 
-	// Create transactions for seller via gRPC (outside transaction - these are external)
-	if s.commercialClient != nil {
-		_, _ = s.commercialClient.CreateTransaction(ctx, sellerID, "psc", pscAmount-pscFee, "deposit", 1, "App\\Models\\Trade", tradeID)
-		_, _ = s.commercialClient.CreateTransaction(ctx, sellerID, "irr", irrAmount-irrFee, "deposit", 1, "App\\Models\\Trade", tradeID)
+	previousTradeID, err := s.tradeRepo.LastTradeID(ctx, tx, feature.ID)
+	if err != nil {
+		return nil, err
+	}
+	settlementKey := featureSettlementKey(feature.ID, previousTradeID)
+
+	tradeID, err := s.tradeRepo.CreateWithTx(ctx, tx, buyRequest.FeatureID, buyRequest.BuyerID, sellerID, irrAmount, pscAmount)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create trade: %w", err)
 	}
 
 	// Create commission within transaction
@@ -845,23 +868,9 @@ func (s *MarketplaceService) AcceptBuyRequest(ctx context.Context, requestID, se
 		return nil, fmt.Errorf("failed to transfer ownership: %w", err)
 	}
 
-	// Update properties within transaction
-	buyerName := s.getUserName(ctx, buyRequest.BuyerID)
-	isUnder18 := s.isUserUnder18(ctx, buyRequest.BuyerID)
-	pricingLimit := constants.DefaultPublicPricingLimit
-	if isUnder18 {
-		pricingLimit = constants.DefaultUnder18PricingLimit
-	}
-
 	newStatus := constants.ChangeStatusToSoldAndNotPriced(properties.Karbari)
 	if err := s.propertiesRepo.UpdateStatusWithTx(ctx, tx, feature.ID, newStatus, buyerName, "", pricingLimit); err != nil {
 		return nil, fmt.Errorf("failed to update properties: %w", err)
-	}
-
-	// Transfer hourly profit within transaction
-	withdrawProfitDays, _ := s.getUserVariableWithdrawProfit(ctx, buyRequest.BuyerID)
-	if withdrawProfitDays == 0 {
-		withdrawProfitDays = 10
 	}
 
 	if err := s.hourlyProfitRepo.TransferProfitToNewOwnerWithTx(ctx, tx, feature.ID, sellerID, buyRequest.BuyerID, constants.GetColor(properties.Karbari), withdrawProfitDays); err != nil {
@@ -879,22 +888,54 @@ func (s *MarketplaceService) AcceptBuyRequest(ctx context.Context, requestID, se
 		return nil, fmt.Errorf("failed to delete locked asset: %w", err)
 	}
 
+	// Update sell requests within transaction
+	if err := s.sellRequestRepo.UpdateAllForFeatureToCompletedWithTx(ctx, tx, buyRequest.FeatureID); err != nil {
+		return nil, fmt.Errorf("failed to update sell requests: %w", err)
+	}
+
+	if err := s.tradeRepo.RecordSaleEvents(ctx, tx, tradeID, requestID, buyRequest.BuyerID, sellerID, unseenevents.Trade{
+		FeatureID: feature.ID, FeatureCode: properties.ID,
+		PricePSC: tradePrice(pricePSC), PriceIRR: tradePrice(priceIRR),
+	}); err != nil {
+		return nil, fmt.Errorf("failed to record buy request events: %w", err)
+	}
+
+	// The request already debited the buyer. Settle the seller's two credits together.
+	if s.commercialClient != nil {
+		if err := s.commercialClient.SettleFeaturePurchase(ctx, &commercialpb.SettleFeaturePurchaseRequest{
+			IdempotencyKey: settlementKey, BuyerId: buyRequest.BuyerID, SellerId: sellerID,
+			SellerPsc: pscAmount - pscFee, SellerIrr: irrAmount - irrFee,
+		}); err != nil {
+			return nil, fmt.Errorf("failed to settle buy request: %w", err)
+		}
+		if rgbErr == nil {
+			_ = s.creditSaleWallet(ctx, settlementKey+":platform", rgbUserID, "psc", pscFee*2)
+			_ = s.creditSaleWallet(ctx, settlementKey+":platform", rgbUserID, "irr", irrFee*2)
+		}
+		if oldProfit != nil && oldProfit.Amount > 0 {
+			if err := s.creditSaleWallet(ctx, settlementKey+":profit", sellerID, oldProfit.Asset, oldProfit.Amount); err != nil {
+				s.log.Warn("Failed to transfer profit to seller", "error", err)
+			}
+		}
+	}
+
+	// Commit transaction
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("failed to commit transaction: %w", err)
+	}
+
+	// Create transactions for seller via gRPC (outside transaction - these are external)
+	if s.commercialClient != nil {
+		_, _ = s.commercialClient.CreateTransaction(ctx, sellerID, "psc", pscAmount-pscFee, "deposit", 1, "App\\Models\\Trade", tradeID)
+		_, _ = s.commercialClient.CreateTransaction(ctx, sellerID, "irr", irrAmount-irrFee, "deposit", 1, "App\\Models\\Trade", tradeID)
+	}
+
 	// Cancel other requests and refund (outside transaction - involves gRPC)
 	allRequests, _ := s.buyRequestRepo.GetAllForFeature(ctx, buyRequest.FeatureID)
 	for _, req := range allRequests {
 		if req.ID != requestID {
 			s.refundBuyRequest(ctx, req.ID)
 		}
-	}
-
-	// Update sell requests within transaction
-	if err := s.sellRequestRepo.UpdateAllForFeatureToCompletedWithTx(ctx, tx, buyRequest.FeatureID); err != nil {
-		return nil, fmt.Errorf("failed to update sell requests: %w", err)
-	}
-
-	// Commit transaction
-	if err := tx.Commit(); err != nil {
-		return nil, fmt.Errorf("failed to commit transaction: %w", err)
 	}
 
 	s.log.Info("Buy request accepted",
@@ -912,11 +953,6 @@ func (s *MarketplaceService) AcceptBuyRequest(ctx context.Context, requestID, se
 	}
 
 	if s.notificationClient != nil {
-		latestTrade, _ := s.tradeRepo.GetLatestForFeature(ctx, buyRequest.FeatureID)
-		var tradeID uint64
-		if latestTrade != nil {
-			tradeID = latestTrade.ID
-		}
 		buyerName := s.getUserName(ctx, buyRequest.BuyerID)
 		sellerName, _, _ := s.tradeNotifyTarget(ctx, sellerID)
 		buyerChargePSC := constants.CalculateBuyerCharge(pscAmount)

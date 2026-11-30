@@ -8,7 +8,9 @@ import (
 	"time"
 
 	"metarang/levels-service/internal/client"
+	"metarang/levels-service/internal/repository"
 	pb "metarang/shared/pb/levels"
+	"metarang/shared/pkg/unseenevents"
 )
 
 type activityRepository interface {
@@ -34,11 +36,7 @@ type activityUserLogRepository interface {
 }
 
 type activityLevelRepository interface {
-	GetNextLevelForScore(ctx context.Context, userID uint64, score int32) (*pb.Level, error)
-	AttachLevelToUser(ctx context.Context, userID, levelID uint64) error
-	GetLevelPrize(ctx context.Context, levelID uint64) (*pb.LevelPrize, error)
-	HasUserReceivedPrize(ctx context.Context, userID, prizeID uint64) (bool, error)
-	RecordReceivedPrize(ctx context.Context, userID, prizeID uint64) error
+	PromoteLevels(context.Context, uint64, int32, repository.AwardPromotionPrize) (uint64, error)
 }
 
 type ActivityService struct {
@@ -111,45 +109,20 @@ func (s *ActivityService) UpdateActivityScore(ctx context.Context, userID uint64
 		return 0, false, 0, err
 	}
 
-	// Check if user reached a new level
-	nextLevel, err := s.levelRepo.GetNextLevelForScore(ctx, userID, newScore)
-	levelUp := false
-	var newLevelID uint64
-
-	if err == nil && nextLevel != nil {
-		// User reached new level
-		levelUp = true
-		newLevelID = nextLevel.Id
-
-		// Attach level to user
-		if err := s.levelRepo.AttachLevelToUser(ctx, userID, newLevelID); err != nil {
-			return newScore, false, 0, err
+	newLevelID, err := s.levelRepo.PromoteLevels(ctx, userID, newScore, func(ctx context.Context, prize *pb.LevelPrize, pscRate float64) (unseenevents.Reward, error) {
+		if pscRate <= 0 {
+			pscRate = s.defaultPSCRate
 		}
-
-		// TODO: Implement this by calling commercial service to update wallet
-		// For now, just record the prize as received
-		prize, err := s.levelRepo.GetLevelPrize(ctx, newLevelID)
-		if err == nil && prize != nil {
-			// Check if user can receive prize (not already received)
-			hasReceived, _ := s.levelRepo.HasUserReceivedPrize(ctx, userID, prize.Id)
-			if !hasReceived {
-				pscRate, rateErr := s.activityRepo.GetVariableRate(ctx, "psc")
-				if rateErr != nil || pscRate <= 0 {
-					pscRate = s.defaultPSCRate
-				}
-				if err := applyLevelPrizeBalances(ctx, s.commercialClient, userID, prize, pscRate); err != nil {
-					return newScore, false, 0, fmt.Errorf("failed to apply level-up prize balances: %w", err)
-				}
-
-				// Record prize as received
-				if err := s.levelRepo.RecordReceivedPrize(ctx, userID, prize.Id); err != nil {
-					return newScore, false, 0, err
-				}
-			}
+		reward, err := awardLevelPrize(ctx, s.commercialClient, userID, prize, pscRate)
+		if err != nil {
+			return nil, fmt.Errorf("failed to apply level-up prize balances: %w", err)
 		}
+		return reward, nil
+	})
+	if err != nil {
+		return newScore, false, 0, err
 	}
-
-	return newScore, levelUp, newLevelID, nil
+	return newScore, newLevelID != 0, newLevelID, nil
 }
 
 // RecordTrade records trade for score calculation

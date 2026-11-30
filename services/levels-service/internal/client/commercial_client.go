@@ -44,10 +44,15 @@ func (c *commercialClient) Close() error {
 }
 
 func (c *commercialClient) AddBalance(ctx context.Context, userID uint64, asset string, amount float64) error {
+	return c.AddBalanceWithIdempotencyKey(ctx, userID, asset, amount, "")
+}
+
+func (c *commercialClient) AddBalanceWithIdempotencyKey(ctx context.Context, userID uint64, asset string, amount float64, key string) error {
 	req := &pb.AddBalanceRequest{
-		UserId: userID,
-		Asset:  asset,
-		Amount: amount,
+		UserId:         userID,
+		Asset:          asset,
+		Amount:         amount,
+		IdempotencyKey: key,
 	}
 
 	resp, err := c.walletClient.AddBalance(ctx, req)

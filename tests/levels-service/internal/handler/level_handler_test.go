@@ -28,18 +28,49 @@ func newDBHandler(db *sql.DB) *handler.LevelHandler {
 		repository.NewUserLogRepository(db),
 		&testutil.MockCommercialClient{},
 	)
-	return handler.NewLevelHandler(svc)
+	return handler.NewLevelHandler(svc, "")
 }
 
 // newMockHandler creates a LevelHandler backed by mock interfaces.
 func newMockHandler(levelRepo *testutil.MockLevelRepository) *handler.LevelHandler {
 	svc := service.NewLevelService(levelRepo, &testutil.MockUserLogRepository{}, &testutil.MockCommercialClient{})
-	return handler.NewLevelHandler(svc)
+	return handler.NewLevelHandler(svc, "")
 }
 
 // ---------------------------------------------------------------------------
 // DB-backed tests (sqlmock)
 // ---------------------------------------------------------------------------
+
+func TestLevelHandler_GetLevelMetadata(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer db.Close()
+
+	svc := service.NewLevelService(repository.NewLevelRepository(db, ""), repository.NewUserLogRepository(db), nil)
+	h := handler.NewLevelHandler(svc, "https://assets.example/")
+	req := &pb.GetLevelMetadataRequest{LevelIds: []uint64{3, 4, 99}}
+	query := `WHERE l.id IN \(\?,\?,\?\)`
+	// Match only the predicate so the test can focus on the returned metadata.
+	mock.ExpectQuery(query).WithArgs(3, 4, 99).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "slug", "score", "gem_id", "name", "description",
+			"thread", "points", "volume", "color", "has_animation", "lines", "png_file", "fbx_file", "encryption", "designer"}).
+			AddRow(3, "level-3", 3000, nil, "", "", "", 0, "", "", 0, 0, "", "", 0, "").
+			AddRow(4, "level-4", 4000, 14, "Emerald", "", "", 0, "", "", 1, 0, "gems/level-4.png", "", 0, ""))
+
+	resp, err := h.GetLevelMetadata(context.Background(), req)
+	require.NoError(t, err)
+	require.Len(t, resp.Levels, 2)
+	assert.Nil(t, resp.Levels[0].Gem)
+	assert.Equal(t, int32(4000), resp.Levels[1].Score)
+	require.NotNil(t, resp.Levels[1].Gem)
+	assert.Equal(t, "https://assets.example/uploads/gems/level-4.png", resp.Levels[1].Gem.PngFile)
+	assert.True(t, resp.Levels[1].Gem.HasAnimation)
+
+	mock.ExpectQuery(query).WithArgs(3, 4, 99).WillReturnError(errHandler)
+	_, err = h.GetLevelMetadata(context.Background(), req)
+	assert.Equal(t, codes.Internal, status.Code(err))
+	require.NoError(t, mock.ExpectationsWereMet())
+}
 
 func TestLevelHandler_GetAllLevels(t *testing.T) {
 	db, mock, err := sqlmock.New()
@@ -115,6 +146,12 @@ func TestLevelHandler_GetLevel(t *testing.T) {
 		require.Error(t, err)
 		st, _ := status.FromError(err)
 		assert.Equal(t, codes.NotFound, st.Code())
+	})
+
+	t.Run("DatabaseFailure", func(t *testing.T) {
+		mock.ExpectQuery("SELECT l.id, l.name, l.slug").WithArgs("silver").WillReturnError(errHandler)
+		_, err := h.GetLevel(ctx, &pb.GetLevelRequest{LevelSlug: "silver"})
+		assert.Equal(t, codes.Internal, status.Code(err))
 	})
 
 	require.NoError(t, mock.ExpectationsWereMet())

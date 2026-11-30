@@ -59,24 +59,21 @@ func StartHTTPServer(httpHandler *HTTPLevelHandler, port string) error {
 }
 
 func (h *HTTPLevelHandler) prefixImageURL(url string) string {
+	return prefixLevelImageURL(h.appURL, url)
+}
+
+func prefixLevelImageURL(appURL, url string) string {
 	if url == "" {
 		return url
 	}
 	if strings.HasPrefix(url, "http://") || strings.HasPrefix(url, "https://") {
 		return url
 	}
-	if h.appURL == "" {
-		path := strings.TrimPrefix(url, "/")
-		if !strings.HasPrefix(path, "uploads/") {
-			return "/uploads/" + path
-		}
-		return "/" + path
-	}
 	path := strings.TrimPrefix(url, "/")
 	if !strings.HasPrefix(path, "uploads/") {
 		path = "uploads/" + path
 	}
-	return h.appURL + "/" + path
+	return appURL + "/" + path
 }
 
 // GetAllLevels handles GET /api/levels

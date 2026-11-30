@@ -290,6 +290,9 @@ func TestMarketplaceService_BuyFeature_UserToUser_InsufficientAndGeometryNil(t *
 			WithArgs(uint64(1)).
 			WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
 		expectBuyerKYCSimple(mock, 2)
+		mock.ExpectQuery("SELECT id FROM users WHERE code").WithArgs(constants.RGBUserCode).WillReturnError(sql.ErrNoRows)
+		expectDirectSaleStage(mock)
+		mock.ExpectRollback()
 		_, err := svc.BuyFeature(context.Background(), 1, 2)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "موجودی")
@@ -310,6 +313,10 @@ func TestMarketplaceService_BuyFeature_UserToUser_InsufficientAndGeometryNil(t *
 		mock.ExpectQuery("SELECT id FROM users WHERE code").
 			WithArgs(constants.RGBUserCode).
 			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(uint64(99)))
+		mock.ExpectBegin()
+		expectSaleOwner(mock, 5)
+		expectCurrentListing(mock)
+		expectPreviousTrade(mock)
 		mock.ExpectExec("INSERT INTO trades").
 			WithArgs(uint64(1), uint64(2), uint64(5), 100.0, 100.0).
 			WillReturnResult(sqlmock.NewResult(7, 1))
@@ -322,6 +329,9 @@ func TestMarketplaceService_BuyFeature_UserToUser_InsufficientAndGeometryNil(t *
 		mock.ExpectExec("SET rgb = \\?, owner = \\?, label").
 			WithArgs(constants.ChangeStatusToSoldAndNotPriced("m"), "buyer", "", constants.DefaultUnder18PricingLimit, uint64(1)).
 			WillReturnResult(sqlmock.NewResult(0, 1))
+		expectDirectSaleRequests(mock)
+		expectSaleEvents(mock, 5, 0)
+		mock.ExpectCommit()
 		mock.ExpectQuery("SELECT withdraw_profit FROM user_variables").
 			WithArgs(uint64(2)).
 			WillReturnError(sql.ErrNoRows)
@@ -340,12 +350,6 @@ func TestMarketplaceService_BuyFeature_UserToUser_InsufficientAndGeometryNil(t *
 		mock.ExpectExec("DELETE FROM feature_hourly_profits WHERE feature_id").
 			WithArgs(uint64(1), uint64(1)).
 			WillReturnResult(sqlmock.NewResult(0, 0))
-		mock.ExpectExec("SET deleted_at = NOW\\(\\) WHERE feature_id").
-			WithArgs(uint64(1)).
-			WillReturnResult(sqlmock.NewResult(0, 0))
-		mock.ExpectExec("SET status = 1, updated_at = NOW\\(\\) WHERE feature_id").
-			WithArgs(uint64(1)).
-			WillReturnResult(sqlmock.NewResult(0, 1))
 		expectFeatureFindByIDRGB(mock, 2, "m", constants.MaskoniSoldAndNotPriced, "0", "0", 10, 80)
 		mock.ExpectQuery("FROM geometries g").
 			WithArgs(uint64(1)).
@@ -359,6 +363,10 @@ func TestMarketplaceService_BuyFeature_UserToUser_InsufficientAndGeometryNil(t *
 }
 
 func expectUserBuyDBTail(mock sqlmock.Sqlmock) {
+	mock.ExpectBegin()
+	expectSaleOwner(mock, 5)
+	expectCurrentListing(mock)
+	expectPreviousTrade(mock)
 	mock.ExpectExec("INSERT INTO trades").
 		WithArgs(uint64(1), uint64(2), uint64(5), 100.0, 100.0).
 		WillReturnResult(sqlmock.NewResult(7, 1))
@@ -371,6 +379,9 @@ func expectUserBuyDBTail(mock sqlmock.Sqlmock) {
 	mock.ExpectExec("SET rgb = \\?, owner = \\?, label").
 		WithArgs(constants.ChangeStatusToSoldAndNotPriced("m"), "buyer", "", constants.DefaultPublicPricingLimit, uint64(1)).
 		WillReturnResult(sqlmock.NewResult(0, 1))
+	expectDirectSaleRequests(mock)
+	expectSaleEvents(mock, 5, 0)
+	mock.ExpectCommit()
 	mock.ExpectQuery("SELECT withdraw_profit FROM user_variables").
 		WithArgs(uint64(2)).
 		WillReturnError(sql.ErrNoRows)
@@ -389,12 +400,6 @@ func expectUserBuyDBTail(mock sqlmock.Sqlmock) {
 	mock.ExpectExec("DELETE FROM feature_hourly_profits WHERE feature_id").
 		WithArgs(uint64(1), uint64(1)).
 		WillReturnResult(sqlmock.NewResult(0, 0))
-	mock.ExpectExec("SET deleted_at = NOW\\(\\) WHERE feature_id").
-		WithArgs(uint64(1)).
-		WillReturnResult(sqlmock.NewResult(0, 0))
-	mock.ExpectExec("SET status = 1, updated_at = NOW\\(\\) WHERE feature_id").
-		WithArgs(uint64(1)).
-		WillReturnResult(sqlmock.NewResult(0, 1))
 }
 
 func TestMarketplaceService_CreateSellRequest_Under18AndZeroStability(t *testing.T) {

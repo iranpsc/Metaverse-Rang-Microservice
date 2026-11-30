@@ -35,6 +35,67 @@ routes:
     tag: Auth
     summary: Get authenticated user profile
     security: bearer
+    responses:
+      "200":
+        description: Authenticated profile with the current unseen event count.
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              properties:
+                data:
+                  type: object
+                  required: [unseen_events_count]
+                  properties:
+                    unseen_events_count: { type: integer, format: int64, minimum: 0, example: 2 }
+                  additionalProperties: true
+  - path: /api/unseen-events
+    methods: [get]
+    tag: Auth
+    summary: List unseen citizen events oldest first
+    security: bearer
+    responses:
+      "200":
+        description: Unseen events in occurrence order. Reading the list leaves events unseen.
+        headers:
+          Cache-Control:
+            schema: { type: string, enum: [no-store] }
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              properties:
+                data:
+                  type: array
+                  items: { $ref: '#/components/schemas/UnseenEventSummary' }
+  - path: /api/unseen-events/{event_id}
+    methods: [get]
+    tag: Auth
+    summary: Get citizen event details and mark the event seen
+    security: bearer
+    params:
+      - { name: event_id, in: path, type: string, description: Event ID from the unseen event list, example: "535" }
+    responses:
+      "200":
+        description: Event details. A successful request consumes the event.
+        headers:
+          Cache-Control:
+            schema: { type: string, enum: [no-store] }
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - { $ref: '#/components/schemas/UnseenLevelUp' }
+                - { $ref: '#/components/schemas/UnseenFeatureSale' }
+                - { $ref: '#/components/schemas/UnseenBuyRequestAcceptance' }
+                - { $ref: '#/components/schemas/UnseenDynastyMembership' }
+      "404":
+        description: The event is missing, belongs to another citizen, or has already been seen.
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Error' }
   - path: /api/auth/logout
     methods: [post]
     tag: Auth
@@ -2006,6 +2067,124 @@ routes:
 
 # Shared response objects referenced by the buildings routes above.
 schemas:
+  UnseenEventSummary:
+    type: object
+    required: [id, type, title, message]
+    properties:
+      id: { type: string, example: "535" }
+      type: { type: string, enum: [level_up, feature_sold, buy_request_accepted, dynasty_member_joined] }
+      title: { type: string, example: Level up }
+      message: { type: string, example: Congratulations! You advanced from Level 3 to Level 4. }
+      level_slug: { type: string, nullable: true, description: Newly reached level slug. Included for level_up only., example: level-4 }
+      level_score: { type: integer, nullable: true, description: Score required to reach the new level. Included for level_up only., example: 4000 }
+      level_gem_png_file: { type: string, nullable: true, description: PNG image URL for the new level gem. Included for level_up only. }
+      user_code: { type: string, description: Promoted citizen's public code. Included for level_up only., example: HM-42 }
+      reward:
+        allOf:
+          - { $ref: '#/components/schemas/UnseenEventReward' }
+        description: Confirmed reward. Included for level_up only.
+  UnseenEventDetail:
+    type: object
+    required: [id, type, message, occurred_at]
+    properties:
+      id: { type: string, example: "535" }
+      type: { type: string }
+      message: { type: string, description: Message in the configured project locale. }
+      occurred_at:
+        type: string
+        description: Project-local time. Level-up events always use Jalali YYYY/MM/DD HH:mm:ss. Other events use Gregorian YYYY-MM-DD HH:mm:ss for English and Jalali for Persian.
+        example: "2024-03-20 01:30:01"
+  UnseenEventCitizen:
+    type: object
+    required: [code, name]
+    properties:
+      code: { type: string }
+      name: { type: string }
+  UnseenEventReward:
+    type: object
+    nullable: true
+    description: Confirmed reward amounts keyed by asset or reward attribute. Null when no reward was granted.
+    additionalProperties: { type: string }
+  UnseenEventLevel:
+    type: object
+    nullable: true
+    required: [id, slug]
+    properties:
+      id: { type: integer, format: int64 }
+      slug: { type: string, nullable: true }
+  UnseenLevelGem:
+    type: object
+    nullable: true
+    properties:
+      id: { type: integer, format: int64 }
+      level_id: { type: integer, format: int64 }
+      name: { type: string }
+      description: { type: string }
+      thread: { type: string }
+      points: { type: integer, format: int32 }
+      volume: { type: string }
+      color: { type: string }
+      has_animation: { type: boolean }
+      lines: { type: integer, format: int32 }
+      png_file: { type: string }
+      fbx_file: { type: string }
+      encryption: { type: boolean }
+      designer: { type: string }
+  UnseenLevelUp:
+    allOf:
+      - { $ref: '#/components/schemas/UnseenEventDetail' }
+      - type: object
+        required: [previous_level, new_level, gem]
+        properties:
+          type: { type: string, enum: [level_up] }
+          occurred_at: { type: string, example: "1403/01/01 01:30:01" }
+          previous_level: { $ref: '#/components/schemas/UnseenEventLevel' }
+          new_level:
+            type: object
+            required: [id, slug]
+            properties:
+              id: { type: integer, format: int64 }
+              slug: { type: string, nullable: true }
+          gem: { $ref: '#/components/schemas/UnseenLevelGem' }
+  UnseenEventTrade:
+    type: object
+    required: [feature_id, feature_code, price_psc, price_irr]
+    properties:
+      feature_id: { type: integer, format: int64 }
+      feature_code: { type: string }
+      price_psc: { type: string, example: "210.25" }
+      price_irr: { type: string, example: "8000000" }
+  UnseenFeatureSale:
+    allOf:
+      - { $ref: '#/components/schemas/UnseenEventDetail' }
+      - { $ref: '#/components/schemas/UnseenEventTrade' }
+      - type: object
+        required: [buyer]
+        properties:
+          type: { type: string, enum: [feature_sold] }
+          buyer: { $ref: '#/components/schemas/UnseenEventCitizen' }
+  UnseenBuyRequestAcceptance:
+    allOf:
+      - { $ref: '#/components/schemas/UnseenEventDetail' }
+      - { $ref: '#/components/schemas/UnseenEventTrade' }
+      - type: object
+        required: [buy_request_id, seller]
+        properties:
+          type: { type: string, enum: [buy_request_accepted] }
+          buy_request_id: { type: integer, format: int64 }
+          seller: { $ref: '#/components/schemas/UnseenEventCitizen' }
+  UnseenDynastyMembership:
+    allOf:
+      - { $ref: '#/components/schemas/UnseenEventDetail' }
+      - type: object
+        required: [dynasty_id, dynasty_name, member, relationship, reward]
+        properties:
+          type: { type: string, enum: [dynasty_member_joined] }
+          dynasty_id: { type: integer, format: int64 }
+          dynasty_name: { type: string }
+          member: { $ref: '#/components/schemas/UnseenEventCitizen' }
+          relationship: { type: string }
+          reward: { $ref: '#/components/schemas/UnseenEventReward' }
   EmptyData:
     type: object
     properties:

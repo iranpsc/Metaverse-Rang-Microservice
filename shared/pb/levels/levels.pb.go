@@ -309,6 +309,163 @@ func (x *LevelResponse) GetLevel() *Level {
 	return nil
 }
 
+type GetLevelMetadataRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	LevelIds      []uint64               `protobuf:"varint,1,rep,packed,name=level_ids,json=levelIds,proto3" json:"level_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetLevelMetadataRequest) Reset() {
+	*x = GetLevelMetadataRequest{}
+	mi := &file_levels_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetLevelMetadataRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetLevelMetadataRequest) ProtoMessage() {}
+
+func (x *GetLevelMetadataRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_levels_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetLevelMetadataRequest.ProtoReflect.Descriptor instead.
+func (*GetLevelMetadataRequest) Descriptor() ([]byte, []int) {
+	return file_levels_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *GetLevelMetadataRequest) GetLevelIds() []uint64 {
+	if x != nil {
+		return x.LevelIds
+	}
+	return nil
+}
+
+type GetLevelMetadataResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Missing level IDs are omitted.
+	Levels        []*LevelMetadata `protobuf:"bytes,1,rep,name=levels,proto3" json:"levels,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetLevelMetadataResponse) Reset() {
+	*x = GetLevelMetadataResponse{}
+	mi := &file_levels_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetLevelMetadataResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetLevelMetadataResponse) ProtoMessage() {}
+
+func (x *GetLevelMetadataResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_levels_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetLevelMetadataResponse.ProtoReflect.Descriptor instead.
+func (*GetLevelMetadataResponse) Descriptor() ([]byte, []int) {
+	return file_levels_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *GetLevelMetadataResponse) GetLevels() []*LevelMetadata {
+	if x != nil {
+		return x.Levels
+	}
+	return nil
+}
+
+type LevelMetadata struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Slug          string                 `protobuf:"bytes,2,opt,name=slug,proto3" json:"slug,omitempty"`
+	Score         int32                  `protobuf:"varint,3,opt,name=score,proto3" json:"score,omitempty"`
+	Gem           *LevelGem              `protobuf:"bytes,4,opt,name=gem,proto3" json:"gem,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LevelMetadata) Reset() {
+	*x = LevelMetadata{}
+	mi := &file_levels_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LevelMetadata) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LevelMetadata) ProtoMessage() {}
+
+func (x *LevelMetadata) ProtoReflect() protoreflect.Message {
+	mi := &file_levels_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LevelMetadata.ProtoReflect.Descriptor instead.
+func (*LevelMetadata) Descriptor() ([]byte, []int) {
+	return file_levels_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *LevelMetadata) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *LevelMetadata) GetSlug() string {
+	if x != nil {
+		return x.Slug
+	}
+	return ""
+}
+
+func (x *LevelMetadata) GetScore() int32 {
+	if x != nil {
+		return x.Score
+	}
+	return 0
+}
+
+func (x *LevelMetadata) GetGem() *LevelGem {
+	if x != nil {
+		return x.Gem
+	}
+	return nil
+}
+
 type Level struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	Id              uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -329,7 +486,7 @@ type Level struct {
 
 func (x *Level) Reset() {
 	*x = Level{}
-	mi := &file_levels_proto_msgTypes[6]
+	mi := &file_levels_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -341,7 +498,7 @@ func (x *Level) String() string {
 func (*Level) ProtoMessage() {}
 
 func (x *Level) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[6]
+	mi := &file_levels_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -354,7 +511,7 @@ func (x *Level) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Level.ProtoReflect.Descriptor instead.
 func (*Level) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{6}
+	return file_levels_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Level) GetId() uint64 {
@@ -468,7 +625,7 @@ type LevelGeneralInfo struct {
 
 func (x *LevelGeneralInfo) Reset() {
 	*x = LevelGeneralInfo{}
-	mi := &file_levels_proto_msgTypes[7]
+	mi := &file_levels_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -480,7 +637,7 @@ func (x *LevelGeneralInfo) String() string {
 func (*LevelGeneralInfo) ProtoMessage() {}
 
 func (x *LevelGeneralInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[7]
+	mi := &file_levels_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -493,7 +650,7 @@ func (x *LevelGeneralInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LevelGeneralInfo.ProtoReflect.Descriptor instead.
 func (*LevelGeneralInfo) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{7}
+	return file_levels_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *LevelGeneralInfo) GetId() uint64 {
@@ -646,7 +803,7 @@ type LevelPrize struct {
 
 func (x *LevelPrize) Reset() {
 	*x = LevelPrize{}
-	mi := &file_levels_proto_msgTypes[8]
+	mi := &file_levels_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -658,7 +815,7 @@ func (x *LevelPrize) String() string {
 func (*LevelPrize) ProtoMessage() {}
 
 func (x *LevelPrize) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[8]
+	mi := &file_levels_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -671,7 +828,7 @@ func (x *LevelPrize) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LevelPrize.ProtoReflect.Descriptor instead.
 func (*LevelPrize) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{8}
+	return file_levels_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *LevelPrize) GetId() uint64 {
@@ -759,7 +916,7 @@ type LevelGem struct {
 
 func (x *LevelGem) Reset() {
 	*x = LevelGem{}
-	mi := &file_levels_proto_msgTypes[9]
+	mi := &file_levels_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -771,7 +928,7 @@ func (x *LevelGem) String() string {
 func (*LevelGem) ProtoMessage() {}
 
 func (x *LevelGem) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[9]
+	mi := &file_levels_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -784,7 +941,7 @@ func (x *LevelGem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LevelGem.ProtoReflect.Descriptor instead.
 func (*LevelGem) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{9}
+	return file_levels_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *LevelGem) GetId() uint64 {
@@ -916,7 +1073,7 @@ type LevelGift struct {
 
 func (x *LevelGift) Reset() {
 	*x = LevelGift{}
-	mi := &file_levels_proto_msgTypes[10]
+	mi := &file_levels_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -928,7 +1085,7 @@ func (x *LevelGift) String() string {
 func (*LevelGift) ProtoMessage() {}
 
 func (x *LevelGift) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[10]
+	mi := &file_levels_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -941,7 +1098,7 @@ func (x *LevelGift) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LevelGift.ProtoReflect.Descriptor instead.
 func (*LevelGift) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{10}
+	return file_levels_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *LevelGift) GetId() uint64 {
@@ -1132,7 +1289,7 @@ type LevelLicense struct {
 
 func (x *LevelLicense) Reset() {
 	*x = LevelLicense{}
-	mi := &file_levels_proto_msgTypes[11]
+	mi := &file_levels_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1144,7 +1301,7 @@ func (x *LevelLicense) String() string {
 func (*LevelLicense) ProtoMessage() {}
 
 func (x *LevelLicense) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[11]
+	mi := &file_levels_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1157,7 +1314,7 @@ func (x *LevelLicense) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LevelLicense.ProtoReflect.Descriptor instead.
 func (*LevelLicense) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{11}
+	return file_levels_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *LevelLicense) GetId() uint64 {
@@ -1303,7 +1460,7 @@ type GetLevelGeneralInfoRequest struct {
 
 func (x *GetLevelGeneralInfoRequest) Reset() {
 	*x = GetLevelGeneralInfoRequest{}
-	mi := &file_levels_proto_msgTypes[12]
+	mi := &file_levels_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1315,7 +1472,7 @@ func (x *GetLevelGeneralInfoRequest) String() string {
 func (*GetLevelGeneralInfoRequest) ProtoMessage() {}
 
 func (x *GetLevelGeneralInfoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[12]
+	mi := &file_levels_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1328,7 +1485,7 @@ func (x *GetLevelGeneralInfoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLevelGeneralInfoRequest.ProtoReflect.Descriptor instead.
 func (*GetLevelGeneralInfoRequest) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{12}
+	return file_levels_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetLevelGeneralInfoRequest) GetLevelId() uint64 {
@@ -1354,7 +1511,7 @@ type LevelGeneralInfoResponse struct {
 
 func (x *LevelGeneralInfoResponse) Reset() {
 	*x = LevelGeneralInfoResponse{}
-	mi := &file_levels_proto_msgTypes[13]
+	mi := &file_levels_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1366,7 +1523,7 @@ func (x *LevelGeneralInfoResponse) String() string {
 func (*LevelGeneralInfoResponse) ProtoMessage() {}
 
 func (x *LevelGeneralInfoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[13]
+	mi := &file_levels_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1379,7 +1536,7 @@ func (x *LevelGeneralInfoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LevelGeneralInfoResponse.ProtoReflect.Descriptor instead.
 func (*LevelGeneralInfoResponse) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{13}
+	return file_levels_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *LevelGeneralInfoResponse) GetGeneralInfo() *LevelGeneralInfo {
@@ -1399,7 +1556,7 @@ type GetLevelGemRequest struct {
 
 func (x *GetLevelGemRequest) Reset() {
 	*x = GetLevelGemRequest{}
-	mi := &file_levels_proto_msgTypes[14]
+	mi := &file_levels_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1411,7 +1568,7 @@ func (x *GetLevelGemRequest) String() string {
 func (*GetLevelGemRequest) ProtoMessage() {}
 
 func (x *GetLevelGemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[14]
+	mi := &file_levels_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1424,7 +1581,7 @@ func (x *GetLevelGemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLevelGemRequest.ProtoReflect.Descriptor instead.
 func (*GetLevelGemRequest) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{14}
+	return file_levels_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GetLevelGemRequest) GetLevelId() uint64 {
@@ -1450,7 +1607,7 @@ type LevelGemResponse struct {
 
 func (x *LevelGemResponse) Reset() {
 	*x = LevelGemResponse{}
-	mi := &file_levels_proto_msgTypes[15]
+	mi := &file_levels_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1462,7 +1619,7 @@ func (x *LevelGemResponse) String() string {
 func (*LevelGemResponse) ProtoMessage() {}
 
 func (x *LevelGemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[15]
+	mi := &file_levels_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1475,7 +1632,7 @@ func (x *LevelGemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LevelGemResponse.ProtoReflect.Descriptor instead.
 func (*LevelGemResponse) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{15}
+	return file_levels_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *LevelGemResponse) GetGem() *LevelGem {
@@ -1495,7 +1652,7 @@ type GetLevelGiftRequest struct {
 
 func (x *GetLevelGiftRequest) Reset() {
 	*x = GetLevelGiftRequest{}
-	mi := &file_levels_proto_msgTypes[16]
+	mi := &file_levels_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1507,7 +1664,7 @@ func (x *GetLevelGiftRequest) String() string {
 func (*GetLevelGiftRequest) ProtoMessage() {}
 
 func (x *GetLevelGiftRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[16]
+	mi := &file_levels_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1520,7 +1677,7 @@ func (x *GetLevelGiftRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLevelGiftRequest.ProtoReflect.Descriptor instead.
 func (*GetLevelGiftRequest) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{16}
+	return file_levels_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GetLevelGiftRequest) GetLevelId() uint64 {
@@ -1546,7 +1703,7 @@ type LevelGiftResponse struct {
 
 func (x *LevelGiftResponse) Reset() {
 	*x = LevelGiftResponse{}
-	mi := &file_levels_proto_msgTypes[17]
+	mi := &file_levels_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1558,7 +1715,7 @@ func (x *LevelGiftResponse) String() string {
 func (*LevelGiftResponse) ProtoMessage() {}
 
 func (x *LevelGiftResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[17]
+	mi := &file_levels_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1571,7 +1728,7 @@ func (x *LevelGiftResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LevelGiftResponse.ProtoReflect.Descriptor instead.
 func (*LevelGiftResponse) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{17}
+	return file_levels_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *LevelGiftResponse) GetGift() *LevelGift {
@@ -1591,7 +1748,7 @@ type GetLevelLicensesRequest struct {
 
 func (x *GetLevelLicensesRequest) Reset() {
 	*x = GetLevelLicensesRequest{}
-	mi := &file_levels_proto_msgTypes[18]
+	mi := &file_levels_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1603,7 +1760,7 @@ func (x *GetLevelLicensesRequest) String() string {
 func (*GetLevelLicensesRequest) ProtoMessage() {}
 
 func (x *GetLevelLicensesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[18]
+	mi := &file_levels_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1616,7 +1773,7 @@ func (x *GetLevelLicensesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLevelLicensesRequest.ProtoReflect.Descriptor instead.
 func (*GetLevelLicensesRequest) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{18}
+	return file_levels_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetLevelLicensesRequest) GetLevelId() uint64 {
@@ -1642,7 +1799,7 @@ type LevelLicensesResponse struct {
 
 func (x *LevelLicensesResponse) Reset() {
 	*x = LevelLicensesResponse{}
-	mi := &file_levels_proto_msgTypes[19]
+	mi := &file_levels_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1654,7 +1811,7 @@ func (x *LevelLicensesResponse) String() string {
 func (*LevelLicensesResponse) ProtoMessage() {}
 
 func (x *LevelLicensesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[19]
+	mi := &file_levels_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1667,7 +1824,7 @@ func (x *LevelLicensesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LevelLicensesResponse.ProtoReflect.Descriptor instead.
 func (*LevelLicensesResponse) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{19}
+	return file_levels_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *LevelLicensesResponse) GetLicenses() *LevelLicense {
@@ -1687,7 +1844,7 @@ type GetLevelPrizesRequest struct {
 
 func (x *GetLevelPrizesRequest) Reset() {
 	*x = GetLevelPrizesRequest{}
-	mi := &file_levels_proto_msgTypes[20]
+	mi := &file_levels_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1699,7 +1856,7 @@ func (x *GetLevelPrizesRequest) String() string {
 func (*GetLevelPrizesRequest) ProtoMessage() {}
 
 func (x *GetLevelPrizesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[20]
+	mi := &file_levels_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1712,7 +1869,7 @@ func (x *GetLevelPrizesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLevelPrizesRequest.ProtoReflect.Descriptor instead.
 func (*GetLevelPrizesRequest) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{20}
+	return file_levels_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetLevelPrizesRequest) GetLevelId() uint64 {
@@ -1738,7 +1895,7 @@ type LevelPrizesResponse struct {
 
 func (x *LevelPrizesResponse) Reset() {
 	*x = LevelPrizesResponse{}
-	mi := &file_levels_proto_msgTypes[21]
+	mi := &file_levels_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1750,7 +1907,7 @@ func (x *LevelPrizesResponse) String() string {
 func (*LevelPrizesResponse) ProtoMessage() {}
 
 func (x *LevelPrizesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[21]
+	mi := &file_levels_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1763,7 +1920,7 @@ func (x *LevelPrizesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LevelPrizesResponse.ProtoReflect.Descriptor instead.
 func (*LevelPrizesResponse) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{21}
+	return file_levels_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *LevelPrizesResponse) GetPrize() *LevelPrize {
@@ -1783,7 +1940,7 @@ type ClaimPrizeRequest struct {
 
 func (x *ClaimPrizeRequest) Reset() {
 	*x = ClaimPrizeRequest{}
-	mi := &file_levels_proto_msgTypes[22]
+	mi := &file_levels_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1795,7 +1952,7 @@ func (x *ClaimPrizeRequest) String() string {
 func (*ClaimPrizeRequest) ProtoMessage() {}
 
 func (x *ClaimPrizeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[22]
+	mi := &file_levels_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1808,7 +1965,7 @@ func (x *ClaimPrizeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClaimPrizeRequest.ProtoReflect.Descriptor instead.
 func (*ClaimPrizeRequest) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{22}
+	return file_levels_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ClaimPrizeRequest) GetUserId() uint64 {
@@ -1835,7 +1992,7 @@ type ClaimPrizeResponse struct {
 
 func (x *ClaimPrizeResponse) Reset() {
 	*x = ClaimPrizeResponse{}
-	mi := &file_levels_proto_msgTypes[23]
+	mi := &file_levels_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1847,7 +2004,7 @@ func (x *ClaimPrizeResponse) String() string {
 func (*ClaimPrizeResponse) ProtoMessage() {}
 
 func (x *ClaimPrizeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[23]
+	mi := &file_levels_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1860,7 +2017,7 @@ func (x *ClaimPrizeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClaimPrizeResponse.ProtoReflect.Descriptor instead.
 func (*ClaimPrizeResponse) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{23}
+	return file_levels_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ClaimPrizeResponse) GetSuccess() bool {
@@ -1889,7 +2046,7 @@ type LogActivityRequest struct {
 
 func (x *LogActivityRequest) Reset() {
 	*x = LogActivityRequest{}
-	mi := &file_levels_proto_msgTypes[24]
+	mi := &file_levels_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1901,7 +2058,7 @@ func (x *LogActivityRequest) String() string {
 func (*LogActivityRequest) ProtoMessage() {}
 
 func (x *LogActivityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[24]
+	mi := &file_levels_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1914,7 +2071,7 @@ func (x *LogActivityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogActivityRequest.ProtoReflect.Descriptor instead.
 func (*LogActivityRequest) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{24}
+	return file_levels_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *LogActivityRequest) GetUserId() uint64 {
@@ -1955,7 +2112,7 @@ type LogActivityResponse struct {
 
 func (x *LogActivityResponse) Reset() {
 	*x = LogActivityResponse{}
-	mi := &file_levels_proto_msgTypes[25]
+	mi := &file_levels_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1967,7 +2124,7 @@ func (x *LogActivityResponse) String() string {
 func (*LogActivityResponse) ProtoMessage() {}
 
 func (x *LogActivityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[25]
+	mi := &file_levels_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1980,7 +2137,7 @@ func (x *LogActivityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogActivityResponse.ProtoReflect.Descriptor instead.
 func (*LogActivityResponse) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{25}
+	return file_levels_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *LogActivityResponse) GetSuccess() bool {
@@ -2007,7 +2164,7 @@ type GetUserActivitiesRequest struct {
 
 func (x *GetUserActivitiesRequest) Reset() {
 	*x = GetUserActivitiesRequest{}
-	mi := &file_levels_proto_msgTypes[26]
+	mi := &file_levels_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2019,7 +2176,7 @@ func (x *GetUserActivitiesRequest) String() string {
 func (*GetUserActivitiesRequest) ProtoMessage() {}
 
 func (x *GetUserActivitiesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[26]
+	mi := &file_levels_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2032,7 +2189,7 @@ func (x *GetUserActivitiesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUserActivitiesRequest.ProtoReflect.Descriptor instead.
 func (*GetUserActivitiesRequest) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{26}
+	return file_levels_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *GetUserActivitiesRequest) GetUserId() uint64 {
@@ -2059,7 +2216,7 @@ type UserActivitiesResponse struct {
 
 func (x *UserActivitiesResponse) Reset() {
 	*x = UserActivitiesResponse{}
-	mi := &file_levels_proto_msgTypes[27]
+	mi := &file_levels_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2071,7 +2228,7 @@ func (x *UserActivitiesResponse) String() string {
 func (*UserActivitiesResponse) ProtoMessage() {}
 
 func (x *UserActivitiesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[27]
+	mi := &file_levels_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2084,7 +2241,7 @@ func (x *UserActivitiesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UserActivitiesResponse.ProtoReflect.Descriptor instead.
 func (*UserActivitiesResponse) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{27}
+	return file_levels_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *UserActivitiesResponse) GetActivities() []*UserActivity {
@@ -2115,7 +2272,7 @@ type UserActivity struct {
 
 func (x *UserActivity) Reset() {
 	*x = UserActivity{}
-	mi := &file_levels_proto_msgTypes[28]
+	mi := &file_levels_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2127,7 +2284,7 @@ func (x *UserActivity) String() string {
 func (*UserActivity) ProtoMessage() {}
 
 func (x *UserActivity) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[28]
+	mi := &file_levels_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2140,7 +2297,7 @@ func (x *UserActivity) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UserActivity.ProtoReflect.Descriptor instead.
 func (*UserActivity) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{28}
+	return file_levels_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *UserActivity) GetId() uint64 {
@@ -2200,7 +2357,7 @@ type UserLog struct {
 
 func (x *UserLog) Reset() {
 	*x = UserLog{}
-	mi := &file_levels_proto_msgTypes[29]
+	mi := &file_levels_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2212,7 +2369,7 @@ func (x *UserLog) String() string {
 func (*UserLog) ProtoMessage() {}
 
 func (x *UserLog) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[29]
+	mi := &file_levels_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2225,7 +2382,7 @@ func (x *UserLog) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UserLog.ProtoReflect.Descriptor instead.
 func (*UserLog) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{29}
+	return file_levels_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *UserLog) GetId() uint64 {
@@ -2286,7 +2443,7 @@ type UpdateActivityScoreRequest struct {
 
 func (x *UpdateActivityScoreRequest) Reset() {
 	*x = UpdateActivityScoreRequest{}
-	mi := &file_levels_proto_msgTypes[30]
+	mi := &file_levels_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2298,7 +2455,7 @@ func (x *UpdateActivityScoreRequest) String() string {
 func (*UpdateActivityScoreRequest) ProtoMessage() {}
 
 func (x *UpdateActivityScoreRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[30]
+	mi := &file_levels_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2311,7 +2468,7 @@ func (x *UpdateActivityScoreRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateActivityScoreRequest.ProtoReflect.Descriptor instead.
 func (*UpdateActivityScoreRequest) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{30}
+	return file_levels_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *UpdateActivityScoreRequest) GetUserId() uint64 {
@@ -2333,7 +2490,7 @@ type UpdateActivityScoreResponse struct {
 
 func (x *UpdateActivityScoreResponse) Reset() {
 	*x = UpdateActivityScoreResponse{}
-	mi := &file_levels_proto_msgTypes[31]
+	mi := &file_levels_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2345,7 +2502,7 @@ func (x *UpdateActivityScoreResponse) String() string {
 func (*UpdateActivityScoreResponse) ProtoMessage() {}
 
 func (x *UpdateActivityScoreResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[31]
+	mi := &file_levels_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2358,7 +2515,7 @@ func (x *UpdateActivityScoreResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateActivityScoreResponse.ProtoReflect.Descriptor instead.
 func (*UpdateActivityScoreResponse) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{31}
+	return file_levels_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *UpdateActivityScoreResponse) GetSuccess() bool {
@@ -2400,7 +2557,7 @@ type RecordTradeRequest struct {
 
 func (x *RecordTradeRequest) Reset() {
 	*x = RecordTradeRequest{}
-	mi := &file_levels_proto_msgTypes[32]
+	mi := &file_levels_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2412,7 +2569,7 @@ func (x *RecordTradeRequest) String() string {
 func (*RecordTradeRequest) ProtoMessage() {}
 
 func (x *RecordTradeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[32]
+	mi := &file_levels_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2425,7 +2582,7 @@ func (x *RecordTradeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordTradeRequest.ProtoReflect.Descriptor instead.
 func (*RecordTradeRequest) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{32}
+	return file_levels_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *RecordTradeRequest) GetUserId() uint64 {
@@ -2458,7 +2615,7 @@ type RecordTradeResponse struct {
 
 func (x *RecordTradeResponse) Reset() {
 	*x = RecordTradeResponse{}
-	mi := &file_levels_proto_msgTypes[33]
+	mi := &file_levels_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2470,7 +2627,7 @@ func (x *RecordTradeResponse) String() string {
 func (*RecordTradeResponse) ProtoMessage() {}
 
 func (x *RecordTradeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[33]
+	mi := &file_levels_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2483,7 +2640,7 @@ func (x *RecordTradeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordTradeResponse.ProtoReflect.Descriptor instead.
 func (*RecordTradeResponse) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{33}
+	return file_levels_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *RecordTradeResponse) GetSuccess() bool {
@@ -2503,7 +2660,7 @@ type RecordDepositRequest struct {
 
 func (x *RecordDepositRequest) Reset() {
 	*x = RecordDepositRequest{}
-	mi := &file_levels_proto_msgTypes[34]
+	mi := &file_levels_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2515,7 +2672,7 @@ func (x *RecordDepositRequest) String() string {
 func (*RecordDepositRequest) ProtoMessage() {}
 
 func (x *RecordDepositRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[34]
+	mi := &file_levels_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2528,7 +2685,7 @@ func (x *RecordDepositRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordDepositRequest.ProtoReflect.Descriptor instead.
 func (*RecordDepositRequest) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{34}
+	return file_levels_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *RecordDepositRequest) GetUserId() uint64 {
@@ -2554,7 +2711,7 @@ type RecordDepositResponse struct {
 
 func (x *RecordDepositResponse) Reset() {
 	*x = RecordDepositResponse{}
-	mi := &file_levels_proto_msgTypes[35]
+	mi := &file_levels_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2566,7 +2723,7 @@ func (x *RecordDepositResponse) String() string {
 func (*RecordDepositResponse) ProtoMessage() {}
 
 func (x *RecordDepositResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[35]
+	mi := &file_levels_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2579,7 +2736,7 @@ func (x *RecordDepositResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordDepositResponse.ProtoReflect.Descriptor instead.
 func (*RecordDepositResponse) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{35}
+	return file_levels_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *RecordDepositResponse) GetSuccess() bool {
@@ -2598,7 +2755,7 @@ type RecordFollowerRequest struct {
 
 func (x *RecordFollowerRequest) Reset() {
 	*x = RecordFollowerRequest{}
-	mi := &file_levels_proto_msgTypes[36]
+	mi := &file_levels_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2610,7 +2767,7 @@ func (x *RecordFollowerRequest) String() string {
 func (*RecordFollowerRequest) ProtoMessage() {}
 
 func (x *RecordFollowerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[36]
+	mi := &file_levels_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2623,7 +2780,7 @@ func (x *RecordFollowerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordFollowerRequest.ProtoReflect.Descriptor instead.
 func (*RecordFollowerRequest) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{36}
+	return file_levels_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *RecordFollowerRequest) GetUserId() uint64 {
@@ -2642,7 +2799,7 @@ type RecordFollowerResponse struct {
 
 func (x *RecordFollowerResponse) Reset() {
 	*x = RecordFollowerResponse{}
-	mi := &file_levels_proto_msgTypes[37]
+	mi := &file_levels_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2654,7 +2811,7 @@ func (x *RecordFollowerResponse) String() string {
 func (*RecordFollowerResponse) ProtoMessage() {}
 
 func (x *RecordFollowerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_levels_proto_msgTypes[37]
+	mi := &file_levels_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2667,7 +2824,7 @@ func (x *RecordFollowerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordFollowerResponse.ProtoReflect.Descriptor instead.
 func (*RecordFollowerResponse) Descriptor() ([]byte, []int) {
-	return file_levels_proto_rawDescGZIP(), []int{37}
+	return file_levels_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *RecordFollowerResponse) GetSuccess() bool {
@@ -2698,7 +2855,16 @@ const file_levels_proto_rawDesc = "" +
 	"\n" +
 	"level_slug\x18\x02 \x01(\tR\tlevelSlug\"4\n" +
 	"\rLevelResponse\x12#\n" +
-	"\x05level\x18\x01 \x01(\v2\r.levels.LevelR\x05level\"\xa5\x03\n" +
+	"\x05level\x18\x01 \x01(\v2\r.levels.LevelR\x05level\"6\n" +
+	"\x17GetLevelMetadataRequest\x12\x1b\n" +
+	"\tlevel_ids\x18\x01 \x03(\x04R\blevelIds\"I\n" +
+	"\x18GetLevelMetadataResponse\x12-\n" +
+	"\x06levels\x18\x01 \x03(\v2\x15.levels.LevelMetadataR\x06levels\"m\n" +
+	"\rLevelMetadata\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x12\n" +
+	"\x04slug\x18\x02 \x01(\tR\x04slug\x12\x14\n" +
+	"\x05score\x18\x03 \x01(\x05R\x05score\x12\"\n" +
+	"\x03gem\x18\x04 \x01(\v2\x10.levels.LevelGemR\x03gem\"\xa5\x03\n" +
 	"\x05Level\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
@@ -2909,11 +3075,12 @@ const file_levels_proto_rawDesc = "" +
 	"\x15RecordFollowerRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\x04R\x06userId\"2\n" +
 	"\x16RecordFollowerResponse\x12\x18\n" +
-	"\asuccess\x18\x01 \x01(\bR\asuccess2\xa8\x05\n" +
+	"\asuccess\x18\x01 \x01(\bR\asuccess2\xff\x05\n" +
 	"\fLevelService\x12F\n" +
 	"\fGetUserLevel\x12\x1b.levels.GetUserLevelRequest\x1a\x19.levels.UserLevelResponse\x12C\n" +
 	"\fGetAllLevels\x12\x1b.levels.GetAllLevelsRequest\x1a\x16.levels.LevelsResponse\x12:\n" +
-	"\bGetLevel\x12\x17.levels.GetLevelRequest\x1a\x15.levels.LevelResponse\x12[\n" +
+	"\bGetLevel\x12\x17.levels.GetLevelRequest\x1a\x15.levels.LevelResponse\x12U\n" +
+	"\x10GetLevelMetadata\x12\x1f.levels.GetLevelMetadataRequest\x1a .levels.GetLevelMetadataResponse\x12[\n" +
 	"\x13GetLevelGeneralInfo\x12\".levels.GetLevelGeneralInfoRequest\x1a .levels.LevelGeneralInfoResponse\x12C\n" +
 	"\vGetLevelGem\x12\x1a.levels.GetLevelGemRequest\x1a\x18.levels.LevelGemResponse\x12F\n" +
 	"\fGetLevelGift\x12\x1b.levels.GetLevelGiftRequest\x1a\x19.levels.LevelGiftResponse\x12R\n" +
@@ -2941,7 +3108,7 @@ func file_levels_proto_rawDescGZIP() []byte {
 	return file_levels_proto_rawDescData
 }
 
-var file_levels_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
+var file_levels_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
 var file_levels_proto_goTypes = []any{
 	(*GetUserLevelRequest)(nil),         // 0: levels.GetUserLevelRequest
 	(*UserLevelResponse)(nil),           // 1: levels.UserLevelResponse
@@ -2949,91 +3116,98 @@ var file_levels_proto_goTypes = []any{
 	(*LevelsResponse)(nil),              // 3: levels.LevelsResponse
 	(*GetLevelRequest)(nil),             // 4: levels.GetLevelRequest
 	(*LevelResponse)(nil),               // 5: levels.LevelResponse
-	(*Level)(nil),                       // 6: levels.Level
-	(*LevelGeneralInfo)(nil),            // 7: levels.LevelGeneralInfo
-	(*LevelPrize)(nil),                  // 8: levels.LevelPrize
-	(*LevelGem)(nil),                    // 9: levels.LevelGem
-	(*LevelGift)(nil),                   // 10: levels.LevelGift
-	(*LevelLicense)(nil),                // 11: levels.LevelLicense
-	(*GetLevelGeneralInfoRequest)(nil),  // 12: levels.GetLevelGeneralInfoRequest
-	(*LevelGeneralInfoResponse)(nil),    // 13: levels.LevelGeneralInfoResponse
-	(*GetLevelGemRequest)(nil),          // 14: levels.GetLevelGemRequest
-	(*LevelGemResponse)(nil),            // 15: levels.LevelGemResponse
-	(*GetLevelGiftRequest)(nil),         // 16: levels.GetLevelGiftRequest
-	(*LevelGiftResponse)(nil),           // 17: levels.LevelGiftResponse
-	(*GetLevelLicensesRequest)(nil),     // 18: levels.GetLevelLicensesRequest
-	(*LevelLicensesResponse)(nil),       // 19: levels.LevelLicensesResponse
-	(*GetLevelPrizesRequest)(nil),       // 20: levels.GetLevelPrizesRequest
-	(*LevelPrizesResponse)(nil),         // 21: levels.LevelPrizesResponse
-	(*ClaimPrizeRequest)(nil),           // 22: levels.ClaimPrizeRequest
-	(*ClaimPrizeResponse)(nil),          // 23: levels.ClaimPrizeResponse
-	(*LogActivityRequest)(nil),          // 24: levels.LogActivityRequest
-	(*LogActivityResponse)(nil),         // 25: levels.LogActivityResponse
-	(*GetUserActivitiesRequest)(nil),    // 26: levels.GetUserActivitiesRequest
-	(*UserActivitiesResponse)(nil),      // 27: levels.UserActivitiesResponse
-	(*UserActivity)(nil),                // 28: levels.UserActivity
-	(*UserLog)(nil),                     // 29: levels.UserLog
-	(*UpdateActivityScoreRequest)(nil),  // 30: levels.UpdateActivityScoreRequest
-	(*UpdateActivityScoreResponse)(nil), // 31: levels.UpdateActivityScoreResponse
-	(*RecordTradeRequest)(nil),          // 32: levels.RecordTradeRequest
-	(*RecordTradeResponse)(nil),         // 33: levels.RecordTradeResponse
-	(*RecordDepositRequest)(nil),        // 34: levels.RecordDepositRequest
-	(*RecordDepositResponse)(nil),       // 35: levels.RecordDepositResponse
-	(*RecordFollowerRequest)(nil),       // 36: levels.RecordFollowerRequest
-	(*RecordFollowerResponse)(nil),      // 37: levels.RecordFollowerResponse
+	(*GetLevelMetadataRequest)(nil),     // 6: levels.GetLevelMetadataRequest
+	(*GetLevelMetadataResponse)(nil),    // 7: levels.GetLevelMetadataResponse
+	(*LevelMetadata)(nil),               // 8: levels.LevelMetadata
+	(*Level)(nil),                       // 9: levels.Level
+	(*LevelGeneralInfo)(nil),            // 10: levels.LevelGeneralInfo
+	(*LevelPrize)(nil),                  // 11: levels.LevelPrize
+	(*LevelGem)(nil),                    // 12: levels.LevelGem
+	(*LevelGift)(nil),                   // 13: levels.LevelGift
+	(*LevelLicense)(nil),                // 14: levels.LevelLicense
+	(*GetLevelGeneralInfoRequest)(nil),  // 15: levels.GetLevelGeneralInfoRequest
+	(*LevelGeneralInfoResponse)(nil),    // 16: levels.LevelGeneralInfoResponse
+	(*GetLevelGemRequest)(nil),          // 17: levels.GetLevelGemRequest
+	(*LevelGemResponse)(nil),            // 18: levels.LevelGemResponse
+	(*GetLevelGiftRequest)(nil),         // 19: levels.GetLevelGiftRequest
+	(*LevelGiftResponse)(nil),           // 20: levels.LevelGiftResponse
+	(*GetLevelLicensesRequest)(nil),     // 21: levels.GetLevelLicensesRequest
+	(*LevelLicensesResponse)(nil),       // 22: levels.LevelLicensesResponse
+	(*GetLevelPrizesRequest)(nil),       // 23: levels.GetLevelPrizesRequest
+	(*LevelPrizesResponse)(nil),         // 24: levels.LevelPrizesResponse
+	(*ClaimPrizeRequest)(nil),           // 25: levels.ClaimPrizeRequest
+	(*ClaimPrizeResponse)(nil),          // 26: levels.ClaimPrizeResponse
+	(*LogActivityRequest)(nil),          // 27: levels.LogActivityRequest
+	(*LogActivityResponse)(nil),         // 28: levels.LogActivityResponse
+	(*GetUserActivitiesRequest)(nil),    // 29: levels.GetUserActivitiesRequest
+	(*UserActivitiesResponse)(nil),      // 30: levels.UserActivitiesResponse
+	(*UserActivity)(nil),                // 31: levels.UserActivity
+	(*UserLog)(nil),                     // 32: levels.UserLog
+	(*UpdateActivityScoreRequest)(nil),  // 33: levels.UpdateActivityScoreRequest
+	(*UpdateActivityScoreResponse)(nil), // 34: levels.UpdateActivityScoreResponse
+	(*RecordTradeRequest)(nil),          // 35: levels.RecordTradeRequest
+	(*RecordTradeResponse)(nil),         // 36: levels.RecordTradeResponse
+	(*RecordDepositRequest)(nil),        // 37: levels.RecordDepositRequest
+	(*RecordDepositResponse)(nil),       // 38: levels.RecordDepositResponse
+	(*RecordFollowerRequest)(nil),       // 39: levels.RecordFollowerRequest
+	(*RecordFollowerResponse)(nil),      // 40: levels.RecordFollowerResponse
 }
 var file_levels_proto_depIdxs = []int32{
-	6,  // 0: levels.UserLevelResponse.latest_level:type_name -> levels.Level
-	6,  // 1: levels.UserLevelResponse.previous_levels:type_name -> levels.Level
-	6,  // 2: levels.LevelsResponse.levels:type_name -> levels.Level
-	6,  // 3: levels.LevelResponse.level:type_name -> levels.Level
-	7,  // 4: levels.Level.general_info:type_name -> levels.LevelGeneralInfo
-	8,  // 5: levels.Level.prize:type_name -> levels.LevelPrize
-	9,  // 6: levels.Level.gem:type_name -> levels.LevelGem
-	10, // 7: levels.Level.gift:type_name -> levels.LevelGift
-	11, // 8: levels.Level.licenses:type_name -> levels.LevelLicense
-	7,  // 9: levels.LevelGeneralInfoResponse.general_info:type_name -> levels.LevelGeneralInfo
-	9,  // 10: levels.LevelGemResponse.gem:type_name -> levels.LevelGem
-	10, // 11: levels.LevelGiftResponse.gift:type_name -> levels.LevelGift
-	11, // 12: levels.LevelLicensesResponse.licenses:type_name -> levels.LevelLicense
-	8,  // 13: levels.LevelPrizesResponse.prize:type_name -> levels.LevelPrize
-	28, // 14: levels.UserActivitiesResponse.activities:type_name -> levels.UserActivity
-	29, // 15: levels.UserActivitiesResponse.user_log:type_name -> levels.UserLog
-	0,  // 16: levels.LevelService.GetUserLevel:input_type -> levels.GetUserLevelRequest
-	2,  // 17: levels.LevelService.GetAllLevels:input_type -> levels.GetAllLevelsRequest
-	4,  // 18: levels.LevelService.GetLevel:input_type -> levels.GetLevelRequest
-	12, // 19: levels.LevelService.GetLevelGeneralInfo:input_type -> levels.GetLevelGeneralInfoRequest
-	14, // 20: levels.LevelService.GetLevelGem:input_type -> levels.GetLevelGemRequest
-	16, // 21: levels.LevelService.GetLevelGift:input_type -> levels.GetLevelGiftRequest
-	18, // 22: levels.LevelService.GetLevelLicenses:input_type -> levels.GetLevelLicensesRequest
-	20, // 23: levels.LevelService.GetLevelPrizes:input_type -> levels.GetLevelPrizesRequest
-	22, // 24: levels.LevelService.ClaimPrize:input_type -> levels.ClaimPrizeRequest
-	24, // 25: levels.ActivityService.LogActivity:input_type -> levels.LogActivityRequest
-	26, // 26: levels.ActivityService.GetUserActivities:input_type -> levels.GetUserActivitiesRequest
-	30, // 27: levels.ActivityService.UpdateActivityScore:input_type -> levels.UpdateActivityScoreRequest
-	32, // 28: levels.ActivityService.RecordTrade:input_type -> levels.RecordTradeRequest
-	34, // 29: levels.ActivityService.RecordDeposit:input_type -> levels.RecordDepositRequest
-	36, // 30: levels.ActivityService.RecordFollower:input_type -> levels.RecordFollowerRequest
-	1,  // 31: levels.LevelService.GetUserLevel:output_type -> levels.UserLevelResponse
-	3,  // 32: levels.LevelService.GetAllLevels:output_type -> levels.LevelsResponse
-	5,  // 33: levels.LevelService.GetLevel:output_type -> levels.LevelResponse
-	13, // 34: levels.LevelService.GetLevelGeneralInfo:output_type -> levels.LevelGeneralInfoResponse
-	15, // 35: levels.LevelService.GetLevelGem:output_type -> levels.LevelGemResponse
-	17, // 36: levels.LevelService.GetLevelGift:output_type -> levels.LevelGiftResponse
-	19, // 37: levels.LevelService.GetLevelLicenses:output_type -> levels.LevelLicensesResponse
-	21, // 38: levels.LevelService.GetLevelPrizes:output_type -> levels.LevelPrizesResponse
-	23, // 39: levels.LevelService.ClaimPrize:output_type -> levels.ClaimPrizeResponse
-	25, // 40: levels.ActivityService.LogActivity:output_type -> levels.LogActivityResponse
-	27, // 41: levels.ActivityService.GetUserActivities:output_type -> levels.UserActivitiesResponse
-	31, // 42: levels.ActivityService.UpdateActivityScore:output_type -> levels.UpdateActivityScoreResponse
-	33, // 43: levels.ActivityService.RecordTrade:output_type -> levels.RecordTradeResponse
-	35, // 44: levels.ActivityService.RecordDeposit:output_type -> levels.RecordDepositResponse
-	37, // 45: levels.ActivityService.RecordFollower:output_type -> levels.RecordFollowerResponse
-	31, // [31:46] is the sub-list for method output_type
-	16, // [16:31] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	9,  // 0: levels.UserLevelResponse.latest_level:type_name -> levels.Level
+	9,  // 1: levels.UserLevelResponse.previous_levels:type_name -> levels.Level
+	9,  // 2: levels.LevelsResponse.levels:type_name -> levels.Level
+	9,  // 3: levels.LevelResponse.level:type_name -> levels.Level
+	8,  // 4: levels.GetLevelMetadataResponse.levels:type_name -> levels.LevelMetadata
+	12, // 5: levels.LevelMetadata.gem:type_name -> levels.LevelGem
+	10, // 6: levels.Level.general_info:type_name -> levels.LevelGeneralInfo
+	11, // 7: levels.Level.prize:type_name -> levels.LevelPrize
+	12, // 8: levels.Level.gem:type_name -> levels.LevelGem
+	13, // 9: levels.Level.gift:type_name -> levels.LevelGift
+	14, // 10: levels.Level.licenses:type_name -> levels.LevelLicense
+	10, // 11: levels.LevelGeneralInfoResponse.general_info:type_name -> levels.LevelGeneralInfo
+	12, // 12: levels.LevelGemResponse.gem:type_name -> levels.LevelGem
+	13, // 13: levels.LevelGiftResponse.gift:type_name -> levels.LevelGift
+	14, // 14: levels.LevelLicensesResponse.licenses:type_name -> levels.LevelLicense
+	11, // 15: levels.LevelPrizesResponse.prize:type_name -> levels.LevelPrize
+	31, // 16: levels.UserActivitiesResponse.activities:type_name -> levels.UserActivity
+	32, // 17: levels.UserActivitiesResponse.user_log:type_name -> levels.UserLog
+	0,  // 18: levels.LevelService.GetUserLevel:input_type -> levels.GetUserLevelRequest
+	2,  // 19: levels.LevelService.GetAllLevels:input_type -> levels.GetAllLevelsRequest
+	4,  // 20: levels.LevelService.GetLevel:input_type -> levels.GetLevelRequest
+	6,  // 21: levels.LevelService.GetLevelMetadata:input_type -> levels.GetLevelMetadataRequest
+	15, // 22: levels.LevelService.GetLevelGeneralInfo:input_type -> levels.GetLevelGeneralInfoRequest
+	17, // 23: levels.LevelService.GetLevelGem:input_type -> levels.GetLevelGemRequest
+	19, // 24: levels.LevelService.GetLevelGift:input_type -> levels.GetLevelGiftRequest
+	21, // 25: levels.LevelService.GetLevelLicenses:input_type -> levels.GetLevelLicensesRequest
+	23, // 26: levels.LevelService.GetLevelPrizes:input_type -> levels.GetLevelPrizesRequest
+	25, // 27: levels.LevelService.ClaimPrize:input_type -> levels.ClaimPrizeRequest
+	27, // 28: levels.ActivityService.LogActivity:input_type -> levels.LogActivityRequest
+	29, // 29: levels.ActivityService.GetUserActivities:input_type -> levels.GetUserActivitiesRequest
+	33, // 30: levels.ActivityService.UpdateActivityScore:input_type -> levels.UpdateActivityScoreRequest
+	35, // 31: levels.ActivityService.RecordTrade:input_type -> levels.RecordTradeRequest
+	37, // 32: levels.ActivityService.RecordDeposit:input_type -> levels.RecordDepositRequest
+	39, // 33: levels.ActivityService.RecordFollower:input_type -> levels.RecordFollowerRequest
+	1,  // 34: levels.LevelService.GetUserLevel:output_type -> levels.UserLevelResponse
+	3,  // 35: levels.LevelService.GetAllLevels:output_type -> levels.LevelsResponse
+	5,  // 36: levels.LevelService.GetLevel:output_type -> levels.LevelResponse
+	7,  // 37: levels.LevelService.GetLevelMetadata:output_type -> levels.GetLevelMetadataResponse
+	16, // 38: levels.LevelService.GetLevelGeneralInfo:output_type -> levels.LevelGeneralInfoResponse
+	18, // 39: levels.LevelService.GetLevelGem:output_type -> levels.LevelGemResponse
+	20, // 40: levels.LevelService.GetLevelGift:output_type -> levels.LevelGiftResponse
+	22, // 41: levels.LevelService.GetLevelLicenses:output_type -> levels.LevelLicensesResponse
+	24, // 42: levels.LevelService.GetLevelPrizes:output_type -> levels.LevelPrizesResponse
+	26, // 43: levels.LevelService.ClaimPrize:output_type -> levels.ClaimPrizeResponse
+	28, // 44: levels.ActivityService.LogActivity:output_type -> levels.LogActivityResponse
+	30, // 45: levels.ActivityService.GetUserActivities:output_type -> levels.UserActivitiesResponse
+	34, // 46: levels.ActivityService.UpdateActivityScore:output_type -> levels.UpdateActivityScoreResponse
+	36, // 47: levels.ActivityService.RecordTrade:output_type -> levels.RecordTradeResponse
+	38, // 48: levels.ActivityService.RecordDeposit:output_type -> levels.RecordDepositResponse
+	40, // 49: levels.ActivityService.RecordFollower:output_type -> levels.RecordFollowerResponse
+	34, // [34:50] is the sub-list for method output_type
+	18, // [18:34] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_levels_proto_init() }
@@ -3047,7 +3221,7 @@ func file_levels_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_levels_proto_rawDesc), len(file_levels_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   38,
+			NumMessages:   41,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

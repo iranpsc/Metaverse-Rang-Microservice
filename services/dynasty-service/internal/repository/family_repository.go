@@ -84,10 +84,16 @@ func (r *FamilyRepository) GetFamilyByDynastyID(ctx context.Context, dynastyID u
 
 // CreateFamilyMember creates a new family member
 func (r *FamilyRepository) CreateFamilyMember(ctx context.Context, member *models.FamilyMember) error {
+	return createFamilyMember(ctx, r.db, member)
+}
+
+func createFamilyMember(ctx context.Context, db interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}, member *models.FamilyMember) error {
 	query := `INSERT INTO family_members (family_id, user_id, relationship, created_at, updated_at) 
 	          VALUES (?, ?, ?, NOW(), NOW())`
 
-	result, err := r.db.ExecContext(ctx, query, member.FamilyID, member.UserID, member.Relationship)
+	result, err := db.ExecContext(ctx, query, member.FamilyID, member.UserID, member.Relationship)
 	if err != nil {
 		return fmt.Errorf("failed to create family member: %w", err)
 	}

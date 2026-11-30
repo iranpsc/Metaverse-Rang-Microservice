@@ -26,6 +26,7 @@ import (
 	grpcutil "metarang/shared/pkg/grpc"
 	"metarang/shared/pkg/metrics"
 	"metarang/shared/pkg/sentry"
+	"metarang/shared/pkg/unseenevents"
 )
 
 func main() {
@@ -265,7 +266,7 @@ func main() {
 		log.Printf("Connected to levels service at %s", cfgRuntime.LevelsServiceAddr)
 	}
 
-	httpAuthHandler := handler.NewHTTPAuthHandler(localClients, levelClient, projectLocale)
+	httpAuthHandler := handler.NewHTTPAuthHandler(localClients, levelClient, projectLocale, unseenevents.NewStore(db))
 	httpWalletHandler := handler.NewHTTPWalletHandler(localClients.WalletConnection, projectLocale)
 	authMiddleware := middleware.WithLastSeen(
 		middleware.AuthMiddleware(tokenValidator),

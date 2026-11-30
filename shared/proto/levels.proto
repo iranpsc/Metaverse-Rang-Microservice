@@ -9,6 +9,7 @@ service LevelService {
   rpc GetUserLevel(GetUserLevelRequest) returns (UserLevelResponse);
   rpc GetAllLevels(GetAllLevelsRequest) returns (LevelsResponse);
   rpc GetLevel(GetLevelRequest) returns (LevelResponse);
+  rpc GetLevelMetadata(GetLevelMetadataRequest) returns (GetLevelMetadataResponse);
   rpc GetLevelGeneralInfo(GetLevelGeneralInfoRequest) returns (LevelGeneralInfoResponse);
   rpc GetLevelGem(GetLevelGemRequest) returns (LevelGemResponse);
   rpc GetLevelGift(GetLevelGiftRequest) returns (LevelGiftResponse);
@@ -53,6 +54,22 @@ message GetLevelRequest {
 
 message LevelResponse {
   Level level = 1;
+}
+
+message GetLevelMetadataRequest {
+  repeated uint64 level_ids = 1;
+}
+
+message GetLevelMetadataResponse {
+  // Missing level IDs are omitted.
+  repeated LevelMetadata levels = 1;
+}
+
+message LevelMetadata {
+  uint64 id = 1;
+  string slug = 2;
+  int32 score = 3;
+  LevelGem gem = 4;
 }
 
 message Level {

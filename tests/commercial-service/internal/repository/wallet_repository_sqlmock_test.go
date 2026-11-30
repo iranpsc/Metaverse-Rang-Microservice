@@ -10,6 +10,7 @@ import (
 	"metarang/commercial-service/internal/repository"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/go-sql-driver/mysql"
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -44,6 +45,29 @@ func TestWalletRepository_FindByUserID(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, wallet)
 
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestWalletRepository_ReplaysLevelRewardWithoutMovingBalance(t *testing.T) {
+	repo, mock := newWalletRepo(t)
+	key := "level-prize:7:9:satisfaction"
+	mock.ExpectBegin()
+	mock.ExpectExec("INSERT INTO wallet_mutation_operations").
+		WithArgs(key, uint64(7), "satisfaction", "credit", "1.25").
+		WillReturnError(&mysql.MySQLError{Number: 1062, Message: "Duplicate entry"})
+	mock.ExpectQuery("FROM wallet_mutation_operations WHERE idempotency_key").
+		WithArgs(key).
+		WillReturnRows(sqlmock.NewRows([]string{"user_id", "asset", "direction", "amount"}).
+			AddRow(7, "satisfaction", "credit", "1.2500000000"))
+	mock.ExpectRollback()
+
+	wallet, ok := repo.(interface {
+		MutateIdempotently(context.Context, uint64, string, string, decimal.Decimal, string) (bool, error)
+	})
+	require.True(t, ok)
+	replayed, err := wallet.MutateIdempotently(context.Background(), 7, "satisfaction", "credit", decimal.NewFromFloat(1.25), key)
+	require.NoError(t, err)
+	require.True(t, replayed)
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 

@@ -92,7 +92,7 @@ func (h *HTTPAuthHandler) Callback(w http.ResponseWriter, r *http.Request) {
 	writeError(w, http.StatusInternalServerError, "redirect URL not configured (empty response from auth service)")
 }
 
-// GetMe handles POST /api/auth/me
+// GetMe handles /api/auth/me.
 func (h *HTTPAuthHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 	// Get user from context (set by auth middleware)
 	userCtx, err := middleware.GetUserFromRequest(r)
@@ -111,6 +111,15 @@ func (h *HTTPAuthHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var unseenCount int64
+	if h.unseenEvents != nil {
+		unseenCount, err = h.unseenEvents.Count(r.Context(), userCtx.UserID)
+		if err != nil {
+			h.writeUnseenEventError(w, err)
+			return
+		}
+	}
+
 	var walletAddress interface{}
 	if resp.HasWallet {
 		walletAddress = resp.WalletAddress
@@ -125,6 +134,7 @@ func (h *HTTPAuthHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 			"code":                           resp.Code,
 			"image":                          resp.Image,
 			"unread_notifications_count":     resp.UnreadNotificationsCount,
+			"unseen_events_count":            unseenCount,
 			"socre_percentage_to_next_level": resp.SocrePercentageToNextLevel,
 			"hourly_profit_time_percentage":  resp.HourlyProfitTimePercentage,
 			"verified_kyc":                   resp.VerifiedKyc,

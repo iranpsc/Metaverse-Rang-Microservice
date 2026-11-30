@@ -2,13 +2,16 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"strconv"
 
+	"github.com/go-sql-driver/mysql"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/emptypb"
 
+	"metarang/commercial-service/internal/repository"
 	"metarang/commercial-service/internal/service"
 	pb "metarang/shared/pb/commercial"
 )
@@ -16,6 +19,35 @@ import (
 type WalletHandler struct {
 	pb.UnimplementedWalletServiceServer
 	walletService service.WalletService
+}
+
+type idempotentWalletService interface {
+	MutateBalanceIdempotently(context.Context, uint64, string, float64, string, string) (map[string]string, bool, error)
+}
+
+func (h *WalletHandler) SettleFeaturePurchase(ctx context.Context, req *pb.SettleFeaturePurchaseRequest) (*emptypb.Empty, error) {
+	if req.GetBuyerId() == 0 || req.GetSellerId() == 0 || req.GetBuyerId() == req.GetSellerId() ||
+		len(req.GetIdempotencyKey()) == 0 || len(req.GetIdempotencyKey()) > 100 {
+		return nil, status.Error(codes.InvalidArgument, "invalid feature settlement")
+	}
+	wallet, ok := h.walletService.(interface {
+		SettleFeaturePurchase(context.Context, *pb.SettleFeaturePurchaseRequest) error
+	})
+	if !ok {
+		return nil, status.Error(codes.Unavailable, "wallet settlement unavailable")
+	}
+	err := wallet.SettleFeaturePurchase(ctx, req)
+	if err == nil {
+		return &emptypb.Empty{}, nil
+	}
+	if errors.Is(err, repository.ErrInsufficientWalletBalance) {
+		return nil, status.Error(codes.FailedPrecondition, "insufficient balance")
+	}
+	var dbErr *mysql.MySQLError
+	if errors.As(err, &dbErr) && (dbErr.Number == 1205 || dbErr.Number == 1213) {
+		return nil, status.Error(codes.Unavailable, "wallet settlement temporarily unavailable")
+	}
+	return nil, status.Errorf(codes.Internal, "wallet settlement failed: %v", err)
 }
 
 func NewWalletHandler(walletService service.WalletService) *WalletHandler {
@@ -71,7 +103,18 @@ func toWalletResponse(wallet map[string]string) *pb.WalletResponse {
 }
 
 func (h *WalletHandler) DeductBalance(ctx context.Context, req *pb.DeductBalanceRequest) (*pb.DeductBalanceResponse, error) {
-	wallet, err := h.walletService.DeductBalance(ctx, req.UserId, req.Asset, req.Amount)
+	var wallet map[string]string
+	var err error
+	if req.GetIdempotencyKey() != "" {
+		service, ok := h.walletService.(idempotentWalletService)
+		if !ok {
+			err = status.Error(codes.Unavailable, "wallet idempotency is unavailable")
+		} else {
+			wallet, _, err = service.MutateBalanceIdempotently(ctx, req.UserId, req.Asset, req.Amount, "debit", req.GetIdempotencyKey())
+		}
+	} else {
+		wallet, err = h.walletService.DeductBalance(ctx, req.UserId, req.Asset, req.Amount)
+	}
 	if err != nil {
 		return &pb.DeductBalanceResponse{
 			Success: false,
@@ -87,7 +130,18 @@ func (h *WalletHandler) DeductBalance(ctx context.Context, req *pb.DeductBalance
 }
 
 func (h *WalletHandler) AddBalance(ctx context.Context, req *pb.AddBalanceRequest) (*pb.AddBalanceResponse, error) {
-	wallet, err := h.walletService.AddBalance(ctx, req.UserId, req.Asset, req.Amount)
+	var wallet map[string]string
+	var err error
+	if req.GetIdempotencyKey() != "" {
+		service, ok := h.walletService.(idempotentWalletService)
+		if !ok {
+			err = status.Error(codes.Unavailable, "wallet idempotency is unavailable")
+		} else {
+			wallet, _, err = service.MutateBalanceIdempotently(ctx, req.UserId, req.Asset, req.Amount, "credit", req.GetIdempotencyKey())
+		}
+	} else {
+		wallet, err = h.walletService.AddBalance(ctx, req.UserId, req.Asset, req.Amount)
+	}
 	if err != nil {
 		return &pb.AddBalanceResponse{
 			Success: false,

@@ -2,11 +2,14 @@ package testutil
 
 import (
 	"context"
+	"strconv"
 	"sync"
 
 	pb "metarang/shared/pb/commercial"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
@@ -50,6 +53,8 @@ type CommercialStub struct {
 	GetWalletCalls []uint64
 	DeductCalls    []BalanceOp
 	AddCalls       []BalanceOp
+	AddKeys        []string
+	SettlementKeys []string
 	CreateTxCalls  []CreateTxOp
 
 	deductN int
@@ -86,6 +91,22 @@ func (s *CommercialStub) CreateWallet(context.Context, *pb.CreateWalletRequest, 
 	return &pb.WalletResponse{}, nil
 }
 
+func (s *CommercialStub) SettleFeaturePurchase(_ context.Context, in *pb.SettleFeaturePurchaseRequest, _ ...grpc.CallOption) (*emptypb.Empty, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.SettlementKeys = append(s.SettlementKeys, in.GetIdempotencyKey())
+	psc, _ := strconv.ParseFloat(s.Psc, 64)
+	irr, _ := strconv.ParseFloat(s.Irr, 64)
+	if psc < in.BuyerPsc || irr < in.BuyerIrr || s.FailNthDeduct != 0 || s.FailNthAdd != 0 {
+		return nil, status.Error(codes.FailedPrecondition, "insufficient balance")
+	}
+	if in.BuyerPsc != 0 || in.BuyerIrr != 0 {
+		s.DeductCalls = append(s.DeductCalls, BalanceOp{in.BuyerId, "psc", in.BuyerPsc}, BalanceOp{in.BuyerId, "irr", in.BuyerIrr})
+	}
+	s.AddCalls = append(s.AddCalls, BalanceOp{in.SellerId, "psc", in.SellerPsc}, BalanceOp{in.SellerId, "irr", in.SellerIrr})
+	return &emptypb.Empty{}, nil
+}
+
 func (s *CommercialStub) DeductBalance(_ context.Context, in *pb.DeductBalanceRequest, _ ...grpc.CallOption) (*pb.DeductBalanceResponse, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -105,6 +126,7 @@ func (s *CommercialStub) AddBalance(_ context.Context, in *pb.AddBalanceRequest,
 	defer s.mu.Unlock()
 	s.addN++
 	s.AddCalls = append(s.AddCalls, BalanceOp{UserID: in.GetUserId(), Asset: in.GetAsset(), Amount: in.GetAmount()})
+	s.AddKeys = append(s.AddKeys, in.GetIdempotencyKey())
 	if s.FailAddGRPC != nil {
 		return nil, s.FailAddGRPC
 	}

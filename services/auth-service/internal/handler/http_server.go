@@ -35,6 +35,8 @@ func StartHTTPServer(
 	mux.HandleFunc("/api/auth/callback", authHandler.Callback)
 	mux.HandleFunc("/api/auth/validate", authHandler.ValidateToken)
 	mux.Handle("/api/auth/me", authMiddleware(http.HandlerFunc(authHandler.GetMe)))
+	mux.Handle("GET /api/unseen-events", authMiddleware(http.HandlerFunc(authHandler.ListUnseenEvents)))
+	mux.Handle("GET /api/unseen-events/{event_id}", authMiddleware(http.HandlerFunc(authHandler.GetUnseenEvent)))
 	mux.Handle("/api/auth/logout", authMiddleware(http.HandlerFunc(authHandler.Logout)))
 	mux.Handle("/api/account/security", authMiddleware(http.HandlerFunc(authHandler.RequestAccountSecurity)))
 	mux.Handle("/api/account/security/verify", authMiddleware(http.HandlerFunc(authHandler.VerifyAccountSecurity)))
