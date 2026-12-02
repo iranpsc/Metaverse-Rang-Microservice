@@ -48,6 +48,9 @@ func (m *mockWalletClient) LockBalance(context.Context, *commercialpb.LockBalanc
 func (m *mockWalletClient) UnlockBalance(context.Context, *commercialpb.UnlockBalanceRequest, ...grpc.CallOption) (*emptypb.Empty, error) {
 	return nil, errors.New("not implemented")
 }
+func (m *mockWalletClient) SettleFeaturePurchase(context.Context, *commercialpb.SettleFeaturePurchaseRequest, ...grpc.CallOption) (*emptypb.Empty, error) {
+	return nil, errors.New("not implemented")
+}
 
 var _ commercialpb.WalletServiceClient = (*mockWalletClient)(nil)
 

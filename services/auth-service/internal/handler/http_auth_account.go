@@ -2,12 +2,15 @@
 package handler
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"metarang/auth-service/internal/middleware"
+	"metarang/auth-service/internal/service"
 	pb "metarang/shared/pb/auth"
 	levelspb "metarang/shared/pb/levels"
 	"metarang/shared/pkg/helpers"
@@ -45,17 +48,37 @@ func (h *HTTPAuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 
 // Redirect handles GET /api/auth/redirect
 func (h *HTTPAuthHandler) Redirect(w http.ResponseWriter, r *http.Request) {
-	redirectTo := r.URL.Query().Get("redirect_to")
-	backURL := r.URL.Query().Get("back_url")
+	h.redirectOAuth(w, r, false, "")
+}
 
-	grpcReq := &pb.RedirectRequest{
-		RedirectTo: redirectTo,
-		BackUrl:    backURL,
+func (h *HTTPAuthHandler) redirectOAuth(w http.ResponseWriter, r *http.Request, browser bool, frontendURL string) {
+	query, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil || len(query["redirect_to"]) > 1 || len(query["back_url"]) > 1 {
+		h.writeGRPCErrorLocale(w, oauthRedirectDenied(h.locale))
+		return
+	}
+	grpcReq := &pb.RedirectRequest{RedirectTo: query.Get("redirect_to"), BackUrl: query.Get("back_url")}
+	if browser {
+		setOAuthRecoveryHeaders(w)
+		if _, err := middleware.GetUserFromRequest(r); err == nil {
+			frontend, err := service.OAuthFrontendURL(frontendURL, grpcReq.RedirectTo, grpcReq.BackUrl)
+			if err != nil {
+				h.writeGRPCErrorLocale(w, oauthRedirectDenied(h.locale))
+				return
+			}
+			http.Redirect(w, r, frontend.String(), http.StatusFound)
+			return
+		}
 	}
 
 	resp, err := h.authClient.Redirect(r.Context(), grpcReq)
 	if err != nil {
 		h.writeGRPCErrorLocale(w, err)
+		return
+	}
+
+	if browser {
+		http.Redirect(w, r, resp.Url, http.StatusFound)
 		return
 	}
 
@@ -76,14 +99,22 @@ func (h *HTTPAuthHandler) Callback(w http.ResponseWriter, r *http.Request) {
 
 	resp, err := h.authClient.Callback(r.Context(), grpcReq)
 	if err != nil {
+		var invalidState *invalidOAuthStateError
+		if errors.As(err, &invalidState) {
+			w.Header().Add("Vary", "Accept")
+			setOAuthRecoveryHeaders(w)
+			if r.Method == http.MethodGet && prefersHTML(r) {
+				writeOAuthRecoveryPage(w, h.locale)
+				return
+			}
+		}
 		h.writeGRPCErrorLocale(w, err)
 		return
 	}
 
-	// Redirect to the frontend URL with token and expires_at query parameters
-	// According to spec: "Responds with a redirect to whichever cached URL is present"
+	// Redirect to the configured frontend with token and expires_at query parameters.
 	if resp.RedirectUrl != "" {
-		// Log redirect for debugging
+		setOAuthRecoveryHeaders(w)
 		http.Redirect(w, r, resp.RedirectUrl, http.StatusFound)
 		return
 	}
@@ -92,7 +123,7 @@ func (h *HTTPAuthHandler) Callback(w http.ResponseWriter, r *http.Request) {
 	writeError(w, http.StatusInternalServerError, "redirect URL not configured (empty response from auth service)")
 }
 
-// GetMe handles POST /api/auth/me
+// GetMe handles /api/auth/me.
 func (h *HTTPAuthHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 	// Get user from context (set by auth middleware)
 	userCtx, err := middleware.GetUserFromRequest(r)
@@ -111,6 +142,15 @@ func (h *HTTPAuthHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var unseenCount int64
+	if h.unseenEvents != nil {
+		unseenCount, err = h.unseenEvents.Count(r.Context(), userCtx.UserID)
+		if err != nil {
+			h.writeUnseenEventError(w, err)
+			return
+		}
+	}
+
 	var walletAddress interface{}
 	if resp.HasWallet {
 		walletAddress = resp.WalletAddress
@@ -125,6 +165,7 @@ func (h *HTTPAuthHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 			"code":                           resp.Code,
 			"image":                          resp.Image,
 			"unread_notifications_count":     resp.UnreadNotificationsCount,
+			"unseen_events_count":            unseenCount,
 			"socre_percentage_to_next_level": resp.SocrePercentageToNextLevel,
 			"hourly_profit_time_percentage":  resp.HourlyProfitTimePercentage,
 			"verified_kyc":                   resp.VerifiedKyc,

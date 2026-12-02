@@ -5,6 +5,7 @@ import (
 	"context"
 	"time"
 
+	"metarang/levels-service/internal/repository"
 	pb "metarang/shared/pb/levels"
 )
 
@@ -34,6 +35,7 @@ type MockLevelRepository struct {
 	GetAllLevelsFunc         func(ctx context.Context) ([]*pb.Level, error)
 	FindByIDFunc             func(ctx context.Context, id uint64) (*pb.Level, error)
 	FindBySlugFunc           func(ctx context.Context, slug string) (*pb.Level, error)
+	GetLevelMetadataFunc     func(ctx context.Context, ids []uint64) ([]*pb.LevelMetadata, error)
 	GetLevelGeneralInfoFunc  func(ctx context.Context, levelID uint64) (*pb.LevelGeneralInfo, error)
 	GetLevelGemFunc          func(ctx context.Context, levelID uint64) (*pb.LevelGem, error)
 	GetLevelGiftFunc         func(ctx context.Context, levelID uint64) (*pb.LevelGift, error)
@@ -64,6 +66,9 @@ func (m *MockLevelRepository) FindByID(ctx context.Context, id uint64) (*pb.Leve
 func (m *MockLevelRepository) FindBySlug(ctx context.Context, slug string) (*pb.Level, error) {
 	return m.FindBySlugFunc(ctx, slug)
 }
+func (m *MockLevelRepository) GetLevelMetadata(ctx context.Context, ids []uint64) ([]*pb.LevelMetadata, error) {
+	return m.GetLevelMetadataFunc(ctx, ids)
+}
 func (m *MockLevelRepository) GetLevelGeneralInfo(ctx context.Context, levelID uint64) (*pb.LevelGeneralInfo, error) {
 	return m.GetLevelGeneralInfoFunc(ctx, levelID)
 }
@@ -93,6 +98,34 @@ func (m *MockLevelRepository) GetNextLevelForScore(ctx context.Context, userID u
 }
 func (m *MockLevelRepository) AttachLevelToUser(ctx context.Context, userID, levelID uint64) error {
 	return m.AttachLevelToUserFunc(ctx, userID, levelID)
+}
+
+func (m *MockLevelRepository) PromoteLevels(ctx context.Context, userID uint64, score int32, award repository.AwardPromotionPrize) (uint64, error) {
+	if m.GetNextLevelForScoreFunc == nil {
+		return 0, nil
+	}
+	level, err := m.GetNextLevelForScore(ctx, userID, score)
+	if err != nil || level == nil {
+		return 0, err
+	}
+	if err := m.AttachLevelToUser(ctx, userID, level.Id); err != nil {
+		return 0, err
+	}
+	if m.GetLevelPrizeFunc == nil {
+		return level.Id, nil
+	}
+	prize, err := m.GetLevelPrize(ctx, level.Id)
+	if err != nil || prize == nil {
+		return level.Id, err
+	}
+	received, err := m.HasUserReceivedPrize(ctx, userID, prize.Id)
+	if err != nil || received {
+		return level.Id, err
+	}
+	if _, err := award(ctx, prize, 100); err != nil {
+		return 0, err
+	}
+	return level.Id, m.RecordReceivedPrize(ctx, userID, prize.Id)
 }
 
 type MockUserLogRepository struct {

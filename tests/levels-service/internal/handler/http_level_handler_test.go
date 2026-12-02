@@ -48,7 +48,7 @@ func (a *levelAPIAdapter) GetLevelPrizes(ctx context.Context, req *pb.GetLevelPr
 
 func newHTTPHandler(repo *testutil.MockLevelRepository, appURL string) *handler.HTTPLevelHandler {
 	svc := service.NewLevelService(repo, &testutil.MockUserLogRepository{}, &testutil.MockCommercialClient{})
-	grpcH := handler.NewLevelHandler(svc)
+	grpcH := handler.NewLevelHandler(svc, "")
 	return handler.NewHTTPLevelHandler(&levelAPIAdapter{grpcH}, appURL)
 }
 
@@ -69,7 +69,10 @@ func TestHTTP_Health(t *testing.T) {
 func TestHTTP_GetAllLevels_Success(t *testing.T) {
 	h := newHTTPHandler(&testutil.MockLevelRepository{
 		GetAllLevelsFunc: func(ctx context.Context) ([]*pb.Level, error) {
-			return []*pb.Level{{Id: 1, Name: "bronze", Slug: "bronze"}}, nil
+			return []*pb.Level{
+				{Id: 1, Name: "bronze", Slug: "bronze", GemPngImage: "gems/bronze.png"},
+				{Id: 2, Slug: "silver"},
+			}, nil
 		},
 	}, "https://cdn.example.com")
 	rr := doRequest(h, http.MethodGet, "/api/levels")
@@ -78,8 +81,10 @@ func TestHTTP_GetAllLevels_Success(t *testing.T) {
 	require.NoError(t, json.NewDecoder(rr.Body).Decode(&body))
 	data, ok := body["data"].([]interface{})
 	require.True(t, ok)
-	assert.Len(t, data, 1)
+	require.Len(t, data, 2)
 	assert.Equal(t, "bronze", data[0].(map[string]interface{})["slug"])
+	assert.Equal(t, "https://cdn.example.com/uploads/gems/bronze.png", data[0].(map[string]interface{})["gem_png_image"])
+	assert.Equal(t, "", data[1].(map[string]interface{})["gem_png_image"])
 }
 
 func TestHTTP_GetAllLevels_MethodNotAllowed(t *testing.T) {

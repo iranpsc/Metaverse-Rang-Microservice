@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -323,6 +324,10 @@ func TestMarketplaceService_BuyFeature_UserToUser_HappyPath(t *testing.T) {
 	mock.ExpectQuery("SELECT id FROM users WHERE code").
 		WithArgs(constants.RGBUserCode).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(uint64(99)))
+	mock.ExpectBegin()
+	expectSaleOwner(mock, 5)
+	expectCurrentListing(mock)
+	expectPreviousTrade(mock)
 	mock.ExpectExec("INSERT INTO trades").
 		WithArgs(uint64(1), uint64(2), uint64(5), 100.0, 100.0).
 		WillReturnResult(sqlmock.NewResult(7, 1))
@@ -335,6 +340,9 @@ func TestMarketplaceService_BuyFeature_UserToUser_HappyPath(t *testing.T) {
 	mock.ExpectExec("SET rgb = \\?, owner = \\?, label").
 		WithArgs(constants.ChangeStatusToSoldAndNotPriced("m"), "buyer", "", constants.DefaultPublicPricingLimit, uint64(1)).
 		WillReturnResult(sqlmock.NewResult(0, 1))
+	expectDirectSaleRequests(mock)
+	expectSaleEvents(mock, 5, 0)
+	mock.ExpectCommit()
 	mock.ExpectQuery("SELECT withdraw_profit FROM user_variables").
 		WithArgs(uint64(2)).
 		WillReturnError(sql.ErrNoRows)
@@ -353,12 +361,6 @@ func TestMarketplaceService_BuyFeature_UserToUser_HappyPath(t *testing.T) {
 	mock.ExpectExec("DELETE FROM feature_hourly_profits WHERE feature_id").
 		WithArgs(uint64(1), uint64(1)).
 		WillReturnResult(sqlmock.NewResult(0, 0))
-	mock.ExpectExec("SET deleted_at = NOW\\(\\) WHERE feature_id").
-		WithArgs(uint64(1)).
-		WillReturnResult(sqlmock.NewResult(0, 0))
-	mock.ExpectExec("SET status = 1, updated_at = NOW\\(\\) WHERE feature_id").
-		WithArgs(uint64(1)).
-		WillReturnResult(sqlmock.NewResult(0, 1))
 	expectReloadFeatureAndGeometry(mock, 2, constants.MaskoniSoldAndNotPriced)
 
 	_, err := svc.BuyFeature(context.Background(), 1, 2)
@@ -374,7 +376,7 @@ func TestMarketplaceService_BuyFeature_UserToUser_HappyPath(t *testing.T) {
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 
-func TestMarketplaceService_BuyFeature_UserToUser_IRRDeductFails_RollbackPSC(t *testing.T) {
+func TestMarketplaceService_BuyFeature_UserToUser_SettlementFails_RollsBackSale(t *testing.T) {
 	stub := testutil.NewCommercialStub()
 	stub.FailNthDeduct = 2
 	svc, mock := newMarketplaceWithWallet(t, stub)
@@ -386,11 +388,90 @@ func TestMarketplaceService_BuyFeature_UserToUser_IRRDeductFails_RollbackPSC(t *
 		WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
 	expectBuyerKYCSimple(mock, 2)
 
+	mock.ExpectQuery("SELECT id FROM users WHERE code").
+		WithArgs(constants.RGBUserCode).
+		WillReturnError(sql.ErrNoRows)
+	expectDirectSaleStage(mock)
+	mock.ExpectRollback()
+
 	_, err := svc.BuyFeature(context.Background(), 1, 2)
 	require.Error(t, err)
-	require.Len(t, stub.DeductCalls, 2)
-	require.Len(t, stub.AddCalls, 1)
-	assert.Equal(t, testutil.BalanceOp{UserID: 2, Asset: "psc", Amount: 105}, stub.AddCalls[0])
+	require.Empty(t, stub.DeductCalls)
+	require.Empty(t, stub.AddCalls)
+	require.Equal(t, []string{"feature-purchase:1:42"}, stub.SettlementKeys)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func expectDirectSaleStage(mock sqlmock.Sqlmock) {
+	mock.ExpectBegin()
+	expectSaleOwner(mock, 5)
+	expectCurrentListing(mock)
+	expectPreviousTrade(mock)
+	mock.ExpectExec("INSERT INTO trades").
+		WithArgs(uint64(1), uint64(2), uint64(5), 100.0, 100.0).
+		WillReturnResult(sqlmock.NewResult(7, 1))
+	mock.ExpectExec("INSERT INTO comissions").
+		WithArgs(uint64(7), 10.0, 10.0).
+		WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectExec("UPDATE features SET owner_id").
+		WithArgs(uint64(2), uint64(1)).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec("UPDATE feature_properties").
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	expectDirectSaleRequests(mock)
+	expectSaleEvents(mock, 5, 0)
+}
+
+func TestMarketplaceService_DirectSaleRetryUsesTheSameSettlementKey(t *testing.T) {
+	stub := testutil.NewCommercialStub()
+	svc, mock := newMarketplaceWithWallet(t, stub)
+
+	for range 2 {
+		expectFeatureFindByIDRGB(mock, 5, "m", constants.MaskoniSoldAndPriced, "100", "100", 10, 80)
+		expectOwnerCode(mock, 5, "user-5")
+		mock.ExpectQuery("FROM sell_feature_requests").WithArgs(uint64(1)).
+			WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
+		expectBuyerKYCSimple(mock, 2)
+		mock.ExpectQuery("SELECT id FROM users WHERE code").WithArgs(constants.RGBUserCode).WillReturnError(sql.ErrNoRows)
+		expectDirectSaleStage(mock)
+		mock.ExpectCommit().WillReturnError(errors.New("sale commit failed"))
+		_, err := svc.BuyFeature(context.Background(), 1, 2)
+		require.ErrorContains(t, err, "sale commit failed")
+	}
+
+	require.Equal(t, []string{"feature-purchase:1:42", "feature-purchase:1:42"}, stub.SettlementKeys)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestMarketplaceService_DirectSaleRejectsAnUpdatedListingBeforeSettlement(t *testing.T) {
+	stub := testutil.NewCommercialStub()
+	svc, mock := newMarketplaceWithWallet(t, stub)
+	expectFeatureFindByIDRGB(mock, 5, "m", constants.MaskoniSoldAndPriced, "100", "100", 10, 80)
+	expectOwnerCode(mock, 5, "user-5")
+	mock.ExpectQuery("FROM sell_feature_requests").WithArgs(uint64(1)).
+		WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
+	expectBuyerKYCSimple(mock, 2)
+	mock.ExpectQuery("SELECT id FROM users WHERE code").WithArgs(constants.RGBUserCode).WillReturnError(sql.ErrNoRows)
+	mock.ExpectBegin()
+	expectSaleOwner(mock, 5)
+	expectCurrentListing(mock).WillReturnError(sql.ErrNoRows)
+	mock.ExpectRollback()
+
+	_, err := svc.BuyFeature(context.Background(), 1, 2)
+	require.ErrorContains(t, err, "feature listing changed")
+	require.Empty(t, stub.SettlementKeys)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestMarketplaceService_DirectSaleRejectsAnUnlistedFeatureWithAnOldPrice(t *testing.T) {
+	stub := testutil.NewCommercialStub()
+	svc, mock := newMarketplaceWithWallet(t, stub)
+	expectFeatureFindByIDRGB(mock, 5, "m", constants.MaskoniSoldAndNotPriced, "100", "100", 10, 80)
+	expectOwnerCode(mock, 5, "user-5")
+
+	_, err := svc.BuyFeature(context.Background(), 1, 2)
+	require.ErrorContains(t, err, "feature is not for sale")
+	require.Empty(t, stub.SettlementKeys)
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 
@@ -483,34 +564,21 @@ func TestMarketplaceService_SendBuyRequest_InsufficientIRR(t *testing.T) {
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 
-func TestMarketplaceService_AcceptBuyRequest_SellerIRRAddFails_RollbackPSC(t *testing.T) {
+func TestMarketplaceService_AcceptBuyRequest_SettlementFails_RollsBackSale(t *testing.T) {
 	stub := testutil.NewCommercialStub()
 	stub.FailNthAdd = 2
 	svc, mock := newMarketplaceWithWallet(t, stub)
 
-	now := time.Now()
-	mock.ExpectQuery("FROM buy_feature_requests").
-		WithArgs(uint64(9)).
-		WillReturnRows(sqlmock.NewRows([]string{
-			"id", "buyer_id", "seller_id", "feature_id", "note", "price_psc", "price_irr",
-			"status", "requested_grace_period", "created_at", "updated_at",
-		}).AddRow(9, uint64(2), uint64(3), 1, "n", 100.0, 100.0, 0, nil, now, now))
-	expectFeatureFindByIDRGB(mock, 3, "m", "a", "100", "100", 10, 80)
-	mock.ExpectQuery("FROM sell_feature_requests").
-		WithArgs(uint64(1)).
-		WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
-	mock.ExpectQuery("SELECT id, buy_feature_request_id, feature_id, psc, irr").
-		WithArgs(uint64(9)).
-		WillReturnRows(sqlmock.NewRows([]string{
-			"id", "buy_feature_request_id", "feature_id", "psc", "irr", "created_at", "updated_at",
-		}).AddRow(7, 9, 1, 105.0, 105.0, now, now))
+	expectPendingBuyRequest(mock, time.Now())
+	expectAcceptedSaleWrites(mock)
+	expectSaleEvents(mock, 3, 9)
+	mock.ExpectRollback()
 
 	_, err := svc.AcceptBuyRequest(context.Background(), 9, 3)
 	require.Error(t, err)
-	require.Len(t, stub.AddCalls, 2)
-	assert.Equal(t, testutil.BalanceOp{UserID: 3, Asset: "psc", Amount: 95}, stub.AddCalls[0])
-	require.Len(t, stub.DeductCalls, 1)
-	assert.Equal(t, testutil.BalanceOp{UserID: 3, Asset: "psc", Amount: 95}, stub.DeductCalls[0])
+	require.Empty(t, stub.AddCalls)
+	require.Empty(t, stub.DeductCalls)
+	require.Equal(t, []string{"feature-purchase:1:42"}, stub.SettlementKeys)
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 
@@ -519,71 +587,10 @@ func TestMarketplaceService_AcceptBuyRequest_WalletThenCommit(t *testing.T) {
 	svc, mock := newMarketplaceWithWallet(t, stub)
 
 	now := time.Now()
-	mock.ExpectQuery("FROM buy_feature_requests").
-		WithArgs(uint64(9)).
-		WillReturnRows(sqlmock.NewRows([]string{
-			"id", "buyer_id", "seller_id", "feature_id", "note", "price_psc", "price_irr",
-			"status", "requested_grace_period", "created_at", "updated_at",
-		}).AddRow(9, uint64(2), uint64(3), 1, "n", 100.0, 100.0, 0, nil, now, now))
-	expectFeatureFindByIDRGB(mock, 3, "m", "a", "100", "100", 10, 80)
-	mock.ExpectQuery("FROM sell_feature_requests").
-		WithArgs(uint64(1)).
-		WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
-	mock.ExpectQuery("SELECT id, buy_feature_request_id, feature_id, psc, irr").
-		WithArgs(uint64(9)).
-		WillReturnRows(sqlmock.NewRows([]string{
-			"id", "buy_feature_request_id", "feature_id", "psc", "irr", "created_at", "updated_at",
-		}).AddRow(7, 9, 1, 105.0, 105.0, now, now))
-	mock.ExpectQuery("SELECT id FROM users WHERE code").
-		WithArgs(constants.RGBUserCode).
-		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(uint64(99)))
-	mock.ExpectQuery("SELECT id, user_id, feature_id, asset, amount").
-		WithArgs(uint64(1), uint64(3)).
-		WillReturnError(sql.ErrNoRows)
-
-	mock.ExpectBegin()
-	mock.ExpectExec("INSERT INTO trades").
-		WithArgs(uint64(1), uint64(2), uint64(3), 100.0, 100.0).
-		WillReturnResult(sqlmock.NewResult(7, 1))
-	mock.ExpectExec("INSERT INTO comissions").
-		WithArgs(uint64(7), 10.0, 10.0).
-		WillReturnResult(sqlmock.NewResult(1, 1))
-	mock.ExpectExec("UPDATE features SET owner_id").
-		WithArgs(uint64(2), uint64(1)).
-		WillReturnResult(sqlmock.NewResult(0, 1))
-	mock.ExpectQuery("SELECT name FROM users WHERE id").
-		WithArgs(uint64(2)).
-		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("buyer"))
-	mock.ExpectQuery("SELECT birthdate FROM kycs WHERE user_id").
-		WithArgs(uint64(2)).
-		WillReturnError(sql.ErrNoRows)
-	mock.ExpectExec("SET rgb = \\?, owner = \\?, label").
-		WithArgs(constants.ChangeStatusToSoldAndNotPriced("m"), "buyer", "", constants.DefaultPublicPricingLimit, uint64(1)).
-		WillReturnResult(sqlmock.NewResult(0, 1))
-	mock.ExpectQuery("SELECT withdraw_profit FROM user_variables").
-		WithArgs(uint64(2)).
-		WillReturnError(sql.ErrNoRows)
-	mock.ExpectQuery("SELECT id, asset FROM feature_hourly_profits WHERE feature_id = \\? AND user_id").
-		WithArgs(uint64(1), uint64(3)).
-		WillReturnError(sql.ErrNoRows)
-	mock.ExpectQuery("SELECT id, asset FROM feature_hourly_profits WHERE feature_id = \\? ORDER BY").
-		WithArgs(uint64(1)).
-		WillReturnError(sql.ErrNoRows)
-	mock.ExpectExec("INSERT INTO feature_hourly_profits").
-		WithArgs(uint64(2), uint64(1), "yellow", sqlmock.AnyArg()).
-		WillReturnResult(sqlmock.NewResult(1, 1))
-	mock.ExpectExec("DELETE FROM feature_hourly_profits WHERE feature_id").
-		WithArgs(uint64(1), uint64(1)).
-		WillReturnResult(sqlmock.NewResult(0, 0))
-	mock.ExpectExec("SET status = \\?, updated_at = NOW\\(\\) WHERE id").
-		WithArgs(1, uint64(9)).
-		WillReturnResult(sqlmock.NewResult(0, 1))
-	mock.ExpectExec("SET deleted_at = NOW\\(\\) WHERE id").
-		WithArgs(uint64(9)).
-		WillReturnResult(sqlmock.NewResult(0, 1))
-	mock.ExpectExec("DELETE FROM locked_assets WHERE buy_feature_request_id").
-		WithArgs(uint64(9)).
-		WillReturnResult(sqlmock.NewResult(0, 1))
+	expectPendingBuyRequest(mock, now)
+	expectAcceptedSaleWrites(mock)
+	expectSaleEvents(mock, 3, 9)
+	mock.ExpectCommit()
 	mock.ExpectQuery("WHERE feature_id = \\? AND deleted_at IS NULL").
 		WithArgs(uint64(1)).
 		WillReturnRows(sqlmock.NewRows([]string{
@@ -607,10 +614,6 @@ func TestMarketplaceService_AcceptBuyRequest_WalletThenCommit(t *testing.T) {
 	mock.ExpectExec("SET deleted_at = NOW\\(\\) WHERE id").
 		WithArgs(uint64(10)).
 		WillReturnResult(sqlmock.NewResult(0, 1))
-	mock.ExpectExec("SET status = 1, updated_at = NOW\\(\\) WHERE feature_id").
-		WithArgs(uint64(1)).
-		WillReturnResult(sqlmock.NewResult(0, 1))
-	mock.ExpectCommit()
 
 	req, err := svc.AcceptBuyRequest(context.Background(), 9, 3)
 	require.NoError(t, err)
@@ -618,6 +621,148 @@ func TestMarketplaceService_AcceptBuyRequest_WalletThenCommit(t *testing.T) {
 	assert.Equal(t, testutil.BalanceOp{UserID: 3, Asset: "psc", Amount: 95}, stub.AddCalls[0])
 	assert.Equal(t, testutil.BalanceOp{UserID: 3, Asset: "irr", Amount: 95}, stub.AddCalls[1])
 	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestMarketplaceService_AcceptBuyRequest_EventInsertFailureDoesNotPaySeller(t *testing.T) {
+	stub := testutil.NewCommercialStub()
+	svc, mock := newMarketplaceWithWallet(t, stub)
+	expectPendingBuyRequest(mock, time.Now())
+	expectAcceptedSaleWrites(mock)
+	expectSaleEvents(mock, 3, 9).WillReturnError(errors.New("queue unavailable"))
+	mock.ExpectRollback()
+
+	_, err := svc.AcceptBuyRequest(context.Background(), 9, 3)
+	require.ErrorContains(t, err, "queue unavailable")
+	require.Empty(t, stub.AddCalls)
+	require.Empty(t, stub.DeductCalls)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func expectPendingBuyRequest(mock sqlmock.Sqlmock, now time.Time) {
+	mock.ExpectQuery("FROM buy_feature_requests").
+		WithArgs(uint64(9)).
+		WillReturnRows(sqlmock.NewRows([]string{
+			"id", "buyer_id", "seller_id", "feature_id", "note", "price_psc", "price_irr",
+			"status", "requested_grace_period", "created_at", "updated_at",
+		}).AddRow(9, uint64(2), uint64(3), 1, "n", 100.0, 100.0, 0, nil, now, now))
+	expectFeatureFindByIDRGB(mock, 3, "m", "a", "100", "100", 10, 80)
+	mock.ExpectQuery("FROM sell_feature_requests").
+		WithArgs(uint64(1)).
+		WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
+	mock.ExpectQuery("SELECT id, buy_feature_request_id, feature_id, psc, irr").
+		WithArgs(uint64(9)).
+		WillReturnRows(sqlmock.NewRows([]string{
+			"id", "buy_feature_request_id", "feature_id", "psc", "irr", "created_at", "updated_at",
+		}).AddRow(7, 9, 1, 105.0, 105.0, now, now))
+
+	mock.ExpectQuery("SELECT id FROM users WHERE code").
+		WithArgs(constants.RGBUserCode).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(uint64(99)))
+	mock.ExpectQuery("SELECT id, user_id, feature_id, asset, amount").
+		WithArgs(uint64(1), uint64(3)).
+		WillReturnError(sql.ErrNoRows)
+}
+
+func expectAcceptedSaleWrites(mock sqlmock.Sqlmock) {
+	mock.ExpectQuery("SELECT name FROM users WHERE id").
+		WithArgs(uint64(2)).
+		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("buyer"))
+	mock.ExpectQuery("SELECT birthdate FROM kycs WHERE user_id").
+		WithArgs(uint64(2)).
+		WillReturnError(sql.ErrNoRows)
+	mock.ExpectQuery("SELECT withdraw_profit FROM user_variables").
+		WithArgs(uint64(2)).
+		WillReturnError(sql.ErrNoRows)
+	mock.ExpectBegin()
+	expectSaleOwner(mock, 3)
+	expectPendingSaleRequest(mock, 9)
+	expectPreviousTrade(mock)
+	mock.ExpectExec("INSERT INTO trades").
+		WithArgs(uint64(1), uint64(2), uint64(3), 100.0, 100.0).
+		WillReturnResult(sqlmock.NewResult(7, 1))
+	mock.ExpectExec("INSERT INTO comissions").
+		WithArgs(uint64(7), 10.0, 10.0).
+		WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectExec("UPDATE features SET owner_id").
+		WithArgs(uint64(2), uint64(1)).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec("SET rgb = \\?, owner = \\?, label").
+		WithArgs(constants.ChangeStatusToSoldAndNotPriced("m"), "buyer", "", constants.DefaultPublicPricingLimit, uint64(1)).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery("SELECT id, asset FROM feature_hourly_profits WHERE feature_id = \\? AND user_id").
+		WithArgs(uint64(1), uint64(3)).
+		WillReturnError(sql.ErrNoRows)
+	mock.ExpectQuery("SELECT id, asset FROM feature_hourly_profits WHERE feature_id = \\? ORDER BY").
+		WithArgs(uint64(1)).
+		WillReturnError(sql.ErrNoRows)
+	mock.ExpectExec("INSERT INTO feature_hourly_profits").
+		WithArgs(uint64(2), uint64(1), "yellow", sqlmock.AnyArg()).
+		WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectExec("DELETE FROM feature_hourly_profits WHERE feature_id").
+		WithArgs(uint64(1), uint64(1)).
+		WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectExec("SET status = \\?, updated_at = NOW\\(\\) WHERE id").
+		WithArgs(1, uint64(9)).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec("SET deleted_at = NOW\\(\\) WHERE id").
+		WithArgs(uint64(9)).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec("DELETE FROM locked_assets WHERE buy_feature_request_id").
+		WithArgs(uint64(9)).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec("SET status = 1, updated_at = NOW\\(\\) WHERE feature_id").
+		WithArgs(uint64(1)).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+}
+
+func expectDirectSaleRequests(mock sqlmock.Sqlmock) {
+	mock.ExpectExec("SET deleted_at = NOW\\(\\) WHERE feature_id").
+		WithArgs(uint64(1)).
+		WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectExec("SET status = 1, updated_at = NOW\\(\\) WHERE feature_id").
+		WithArgs(uint64(1)).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+}
+
+func expectSaleOwner(mock sqlmock.Sqlmock, sellerID uint64) {
+	mock.ExpectQuery("SELECT owner_id FROM features WHERE id").
+		WithArgs(uint64(1)).
+		WillReturnRows(sqlmock.NewRows([]string{"owner_id"}).AddRow(sellerID))
+}
+
+func expectPreviousTrade(mock sqlmock.Sqlmock) {
+	mock.ExpectQuery("SELECT COALESCE").WithArgs(uint64(1)).
+		WillReturnRows(sqlmock.NewRows([]string{"last_trade_id"}).AddRow(42))
+}
+
+func expectCurrentListing(mock sqlmock.Sqlmock) *sqlmock.ExpectedQuery {
+	return mock.ExpectQuery("SELECT id FROM feature_properties WHERE id =").
+		WithArgs("p1", constants.MaskoniSoldAndPriced, "100", "100").
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow("p1"))
+}
+
+func expectPendingSaleRequest(mock sqlmock.Sqlmock, requestID uint64) {
+	mock.ExpectQuery("SELECT status, price_psc, price_irr FROM buy_feature_requests").
+		WithArgs(requestID).
+		WillReturnRows(sqlmock.NewRows([]string{"status", "price_psc", "price_irr"}).AddRow(0, "100.00", "100"))
+}
+
+func expectSaleEvents(mock sqlmock.Sqlmock, sellerID, requestID uint64) *sqlmock.ExpectedExec {
+	mock.ExpectQuery("SELECT code, name FROM users").
+		WithArgs(uint64(2)).
+		WillReturnRows(sqlmock.NewRows([]string{"code", "name"}).AddRow("HM-2", "Buyer"))
+	mock.ExpectExec("INSERT INTO citizen_unseen_events").
+		WithArgs(sellerID, "feature_sold", uint64(7), sqlmock.AnyArg(), sqlmock.AnyArg()).
+		WillReturnResult(sqlmock.NewResult(1, 1))
+	if requestID != 0 {
+		mock.ExpectQuery("SELECT code, name FROM users").
+			WithArgs(sellerID).
+			WillReturnRows(sqlmock.NewRows([]string{"code", "name"}).AddRow("HM-3", "Seller"))
+		return mock.ExpectExec("INSERT INTO citizen_unseen_events").
+			WithArgs(uint64(2), "buy_request_accepted", requestID, sqlmock.AnyArg(), sqlmock.AnyArg()).
+			WillReturnResult(sqlmock.NewResult(2, 1))
+	}
+	return nil
 }
 
 func expectRefundLockedWallet(mock sqlmock.Sqlmock, requestID uint64, sellerOrBuyerRows *sqlmock.Rows) {

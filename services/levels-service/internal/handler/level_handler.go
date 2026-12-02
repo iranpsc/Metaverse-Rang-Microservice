@@ -2,6 +2,9 @@ package handler
 
 import (
 	"context"
+	"database/sql"
+	"errors"
+	"strings"
 
 	"metarang/levels-service/internal/service"
 	pb "metarang/shared/pb/levels"
@@ -13,11 +16,13 @@ import (
 type LevelHandler struct {
 	pb.UnimplementedLevelServiceServer
 	service *service.LevelService
+	appURL  string
 }
 
-func NewLevelHandler(service *service.LevelService) *LevelHandler {
+func NewLevelHandler(service *service.LevelService, appURL string) *LevelHandler {
 	return &LevelHandler{
 		service: service,
+		appURL:  strings.TrimSuffix(appURL, "/"),
 	}
 }
 
@@ -54,13 +59,30 @@ func (h *LevelHandler) GetLevel(ctx context.Context, req *pb.GetLevelRequest) (*
 	}
 
 	level, err := h.service.GetLevel(ctx, req.LevelId, req.LevelSlug)
-	if err != nil {
+	if errors.Is(err, sql.ErrNoRows) || status.Code(err) == codes.NotFound {
 		return nil, status.Errorf(codes.NotFound, "level not found: %v", err)
+	}
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to get level: %v", err)
 	}
 
 	return &pb.LevelResponse{
 		Level: level,
 	}, nil
+}
+
+// GetLevelMetadata returns summary and gem data for the requested level IDs.
+func (h *LevelHandler) GetLevelMetadata(ctx context.Context, req *pb.GetLevelMetadataRequest) (*pb.GetLevelMetadataResponse, error) {
+	levels, err := h.service.GetLevelMetadata(ctx, req.GetLevelIds())
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to get level metadata: %v", err)
+	}
+	for _, level := range levels {
+		if level.Gem != nil {
+			level.Gem.PngFile = prefixLevelImageURL(h.appURL, level.Gem.PngFile)
+		}
+	}
+	return &pb.GetLevelMetadataResponse{Levels: levels}, nil
 }
 
 // GetLevelGeneralInfo retrieves general information for a level

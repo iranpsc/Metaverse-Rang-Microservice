@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"metarang/auth-service/internal/models"
 	"metarang/auth-service/internal/repository"
 	pbCommon "metarang/shared/pb/common"
@@ -40,7 +42,7 @@ func TestRegister(t *testing.T) {
 			"http://localhost:3000",
 		)
 
-		url, err := svc.Register(ctx, "https://example.com/back", "REF123")
+		url, err := svc.Register(ctx, "http://localhost:3000", "REF123")
 		if err != nil {
 			t.Fatalf("Register failed: %v", err)
 		}
@@ -57,7 +59,7 @@ func TestRegister(t *testing.T) {
 		if !strings.Contains(url, "referral=REF123") {
 			t.Errorf("Expected URL to contain referral code, got %q", url)
 		}
-		if !strings.Contains(url, "back_url=https%3A%2F%2Fexample.com%2Fback") {
+		if !strings.Contains(url, "back_url=http%3A%2F%2Flocalhost%3A3000") {
 			t.Errorf("Expected URL to contain back_url, got %q", url)
 		}
 	})
@@ -77,7 +79,7 @@ func TestRegister(t *testing.T) {
 			"http://localhost:3000",
 		)
 
-		url, err := svc.Register(ctx, "https://example.com/back", "")
+		url, err := svc.Register(ctx, "http://localhost:3000", "")
 		if err != nil {
 			t.Fatalf("Register failed: %v", err)
 		}
@@ -106,7 +108,7 @@ func TestRedirect(t *testing.T) {
 			"http://localhost:3000",
 		)
 
-		url, state, err := svc.Redirect(ctx, "https://example.com/dashboard", "https://example.com/home")
+		url, state, err := svc.Redirect(ctx, "http://localhost:3000", "http://localhost:3000")
 		if err != nil {
 			t.Fatalf("Redirect failed: %v", err)
 		}
@@ -139,13 +141,13 @@ func TestRedirect(t *testing.T) {
 
 		// Verify redirect_to was cached
 		redirectTo, _ := cacheRepo.GetRedirectTo(ctx, state)
-		if redirectTo != "https://example.com/dashboard" {
+		if redirectTo != "http://localhost:3000" {
 			t.Errorf("Expected redirect_to to be cached, got %q", redirectTo)
 		}
 
 		// Verify back_url was cached
 		backURL, _ := cacheRepo.GetBackURL(ctx, state)
-		if backURL != "https://example.com/home" {
+		if backURL != "http://localhost:3000" {
 			t.Errorf("Expected back_url to be cached, got %q", backURL)
 		}
 	})
@@ -165,13 +167,13 @@ func TestRedirect(t *testing.T) {
 			"http://localhost:3000",
 		)
 
-		_, state, err := svc.Redirect(ctx, "https://example.com/dashboard", "")
+		_, state, err := svc.Redirect(ctx, "http://localhost:3000", "")
 		if err != nil {
 			t.Fatalf("Redirect failed: %v", err)
 		}
 
 		redirectTo, _ := cacheRepo.GetRedirectTo(ctx, state)
-		if redirectTo != "https://example.com/dashboard" {
+		if redirectTo != "http://localhost:3000" {
 			t.Errorf("Expected redirect_to to be cached, got %q", redirectTo)
 		}
 
@@ -180,6 +182,37 @@ func TestRedirect(t *testing.T) {
 			t.Errorf("Expected back_url to be empty, got %q", backURL)
 		}
 	})
+}
+
+func TestOAuthDestinationsRequireConfiguredFrontend(t *testing.T) {
+	ctx := context.Background()
+	const frontend = "https://frontend.example/sign-in"
+	for _, destination := range []string{
+		"https://other.example/sign-in",
+		"https://frontend.example/other",
+		"http://frontend.example/sign-in",
+		"/sign-in",
+	} {
+		t.Run(destination, func(t *testing.T) {
+			// Nil dependencies ensure invalid destinations are rejected before state is stored.
+			svc := service.NewAuthService(nil, nil, nil, nil, nil, nil,
+				"https://oauth.example", "test-client", "test-secret", "https://app.example", frontend)
+			_, err := svc.Register(ctx, destination, "")
+			require.ErrorIs(t, err, service.ErrUnauthorizedOAuthRedirect)
+			_, _, err = svc.Redirect(ctx, destination, "")
+			require.ErrorIs(t, err, service.ErrUnauthorizedOAuthRedirect)
+			_, _, err = svc.Redirect(ctx, frontend, destination)
+			require.ErrorIs(t, err, service.ErrUnauthorizedOAuthRedirect)
+		})
+	}
+	for _, configuration := range []string{"", "//frontend.example", "ftp://frontend.example"} {
+		_, err := service.OAuthFrontendURL(configuration)
+		require.ErrorIs(t, err, service.ErrUnauthorizedOAuthRedirect)
+	}
+
+	configured, err := service.OAuthFrontendURL(frontend, frontend)
+	require.NoError(t, err)
+	require.Equal(t, frontend, configured.String())
 }
 
 func TestCallback(t *testing.T) {
@@ -245,7 +278,7 @@ func TestCallback(t *testing.T) {
 		// Set up state and redirect URLs in cache
 		state := "test_state_123"
 		cacheRepo.SetState(ctx, state, 5*time.Minute)
-		cacheRepo.SetRedirectTo(ctx, state, "https://example.com/dashboard", 5*time.Minute)
+		cacheRepo.SetRedirectTo(ctx, state, "http://localhost:3000", 5*time.Minute)
 
 		svc := service.NewAuthService(
 			userRepo, tokenRepo, cacheRepo,
@@ -268,8 +301,8 @@ func TestCallback(t *testing.T) {
 		if result.ExpiresAt <= 0 {
 			t.Errorf("Expected expires_at to be positive, got %d", result.ExpiresAt)
 		}
-		if !strings.Contains(result.RedirectURL, "https://example.com/dashboard") {
-			t.Errorf("Expected redirect URL to contain cached redirect_to, got %q", result.RedirectURL)
+		if !strings.Contains(result.RedirectURL, "http://localhost:3000") {
+			t.Errorf("Expected redirect URL to contain the configured frontend, got %q", result.RedirectURL)
 		}
 		if !strings.Contains(result.RedirectURL, "token=") {
 			t.Errorf("Expected redirect URL to contain token, got %q", result.RedirectURL)
@@ -342,7 +375,7 @@ func TestCallback(t *testing.T) {
 
 		state := "test_state_existing"
 		cacheRepo.SetState(ctx, state, 5*time.Minute)
-		cacheRepo.SetBackURL(ctx, state, "https://example.com/home", 5*time.Minute)
+		cacheRepo.SetBackURL(ctx, state, "http://localhost:3000", 5*time.Minute)
 
 		svc := service.NewAuthService(
 			userRepo, tokenRepo, cacheRepo,
@@ -368,65 +401,11 @@ func TestCallback(t *testing.T) {
 			t.Error("Expected access token to be set")
 		}
 
-		// Verify redirect uses back_url when redirect_to is not present
-		if !strings.Contains(result.RedirectURL, "https://example.com/home") {
-			t.Errorf("Expected redirect URL to use back_url, got %q", result.RedirectURL)
+		if !strings.Contains(result.RedirectURL, "http://localhost:3000") {
+			t.Errorf("Expected redirect URL to contain the configured frontend, got %q", result.RedirectURL)
 		}
 	})
 
-	t.Run("callback prefers redirect_to over back_url", func(t *testing.T) {
-		users := make(map[uint64]*models.User)
-		userRepo := &extendedFakeUserRepository{
-			fakeUserRepository: newFakeUserRepository(users),
-		}
-		userRepo.findByEmailFunc = func(_ context.Context, email string) (*models.User, error) {
-			return nil, nil
-		}
-		userRepo.createFunc = func(_ context.Context, user *models.User) error {
-			if user.ID == 0 {
-				user.ID = uint64(len(users) + 1)
-			}
-			users[user.ID] = user
-			return nil
-		}
-		userRepo.getSettingsFunc = func(_ context.Context, userID uint64) (*models.Settings, error) {
-			return &models.Settings{
-				UserID:          userID,
-				AutomaticLogout: 55,
-			}, nil
-		}
-		tokenRepo := newFakeTokenRepository()
-		cacheRepo := newFakeCacheRepository()
-		observerService := newFakeObserverService()
-
-		state := "test_state_preference"
-		cacheRepo.SetState(ctx, state, 5*time.Minute)
-		cacheRepo.SetRedirectTo(ctx, state, "https://example.com/dashboard", 5*time.Minute)
-		cacheRepo.SetBackURL(ctx, state, "https://example.com/home", 5*time.Minute)
-
-		svc := service.NewAuthService(
-			userRepo, tokenRepo, cacheRepo,
-			observerService, nil, nil,
-			oauthServer.URL,
-			"test-client-id",
-			"test-client-secret",
-			"http://localhost:8000",
-			"http://localhost:3000",
-		)
-
-		result, err := svc.Callback(ctx, state, "test_code", "127.0.0.1", false)
-		if err != nil {
-			t.Fatalf("Callback failed: %v", err)
-		}
-
-		// Should prefer redirect_to over back_url
-		if !strings.Contains(result.RedirectURL, "https://example.com/dashboard") {
-			t.Errorf("Expected redirect URL to use redirect_to, got %q", result.RedirectURL)
-		}
-		if strings.Contains(result.RedirectURL, "https://example.com/home") {
-			t.Error("Expected redirect URL to not use back_url when redirect_to is present")
-		}
-	})
 }
 
 func TestCallbackCreatesUserRelatedRecords(t *testing.T) {
@@ -493,7 +472,7 @@ func TestCallbackCreatesUserRelatedRecords(t *testing.T) {
 
 		state := "test_state_related_records"
 		cacheRepo.SetState(ctx, state, 5*time.Minute)
-		cacheRepo.SetRedirectTo(ctx, state, "https://example.com/dashboard", 5*time.Minute)
+		cacheRepo.SetRedirectTo(ctx, state, "http://localhost:3000", 5*time.Minute)
 
 		svc := service.NewAuthService(
 			userRepo, tokenRepo, cacheRepo,
@@ -606,7 +585,7 @@ func TestCallbackCreatesUserRelatedRecords(t *testing.T) {
 
 		state := "test_state_existing_related"
 		cacheRepo.SetState(ctx, state, 5*time.Minute)
-		cacheRepo.SetBackURL(ctx, state, "https://example.com/home", 5*time.Minute)
+		cacheRepo.SetBackURL(ctx, state, "http://localhost:3000", 5*time.Minute)
 
 		svc := service.NewAuthService(
 			userRepo, tokenRepo, cacheRepo,
@@ -718,7 +697,7 @@ func TestCallbackLoggedInEvent(t *testing.T) {
 
 		state := "test_state_logged_in"
 		cacheRepo.SetState(ctx, state, 5*time.Minute)
-		cacheRepo.SetBackURL(ctx, state, "https://example.com/home", 5*time.Minute)
+		cacheRepo.SetBackURL(ctx, state, "http://localhost:3000", 5*time.Minute)
 
 		svc := service.NewAuthService(
 			userRepo, tokenRepo, cacheRepo,
@@ -854,7 +833,7 @@ func TestCallbackLoggedInEvent(t *testing.T) {
 
 		state := "test_state_new_no_login"
 		cacheRepo.SetState(ctx, state, 5*time.Minute)
-		cacheRepo.SetRedirectTo(ctx, state, "https://example.com/dashboard", 5*time.Minute)
+		cacheRepo.SetRedirectTo(ctx, state, "http://localhost:3000", 5*time.Minute)
 
 		svc := service.NewAuthService(
 			userRepo, tokenRepo, cacheRepo,

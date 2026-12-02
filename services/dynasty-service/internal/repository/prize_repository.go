@@ -51,12 +51,18 @@ func (r *PrizeRepository) GetPrizeByRelationship(ctx context.Context, relationsh
 
 // AwardPrize creates a received prize record for a user
 func (r *PrizeRepository) AwardPrize(ctx context.Context, userID, prizeID uint64, message string) error {
+	return awardPrize(ctx, r.db, userID, prizeID, message)
+}
+
+func awardPrize(ctx context.Context, db interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}, userID, prizeID uint64, message string) error {
 	query := `
 		INSERT INTO received_prizes (user_id, prize_id, message, created_at, updated_at)
 		VALUES (?, ?, ?, NOW(), NOW())
 	`
 
-	_, err := r.db.ExecContext(ctx, query, userID, prizeID, message)
+	_, err := db.ExecContext(ctx, query, userID, prizeID, message)
 	if err != nil {
 		return fmt.Errorf("failed to award prize: %w", err)
 	}

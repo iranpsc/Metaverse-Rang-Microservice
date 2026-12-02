@@ -183,7 +183,7 @@ func loadRuntimeConfig() runtimeConfig {
 	cfg.OAuthServerURL = getEnv("OAUTH_SERVER_URL", "")
 	cfg.OAuthClientID = getEnv("OAUTH_CLIENT_ID", "")
 	cfg.OAuthClientSecret = getEnv("OAUTH_CLIENT_SECRET", "")
-	cfg.FrontEndURL = getEnv("FRONT_END_URL", "http://localhost:3000")
+	cfg.FrontEndURL = getEnv("FRONT_END_URL", "")
 	cfg.AppEnv = getEnv("APP_ENV", "local")
 	cfg.StorageServiceAddr = getEnv("STORAGE_SERVICE_ADDR", "storage-service:50060")
 	cfg.MetricsPort = getEnv("METRICS_PORT", "9090")

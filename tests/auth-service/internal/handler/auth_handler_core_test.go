@@ -101,7 +101,7 @@ func TestAuthHandler_RegisterRedirectCallbackGetMeLogoutValidate(t *testing.T) {
 		}
 
 		m.callbackFunc = func(context.Context, string, string, string, bool) (*service.CallbackResult, error) {
-			return nil, errors.New("invalid state value")
+			return nil, service.ErrInvalidOAuthState
 		}
 		_, err = h.Callback(context.Background(), &pb.CallbackRequest{})
 		st, _ := status.FromError(err)

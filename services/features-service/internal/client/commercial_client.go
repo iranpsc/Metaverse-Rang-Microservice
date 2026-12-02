@@ -183,14 +183,23 @@ func (c *CommercialClient) AddBalance(ctx context.Context, userID uint64, asset 
 	return c.AddBalanceWithIdempotencyKey(ctx, userID, asset, amount, "")
 }
 
+func (c *CommercialClient) SettleFeaturePurchase(ctx context.Context, req *pb.SettleFeaturePurchaseRequest) error {
+	return c.retryWithBackoff(ctx, func() error {
+		callCtx, cancel := c.withTimeout(ctx)
+		defer cancel()
+		_, err := c.walletClient.SettleFeaturePurchase(callCtx, req)
+		return err
+	})
+}
+
 // AddBalanceWithIdempotencyKey adds balance with idempotency key to prevent duplicate operations
 func (c *CommercialClient) AddBalanceWithIdempotencyKey(ctx context.Context, userID uint64, asset string, amount float64, idempotencyKey string) error {
 	req := &pb.AddBalanceRequest{
-		UserId: userID,
-		Asset:  asset,
-		Amount: amount,
+		UserId:         userID,
+		Asset:          asset,
+		Amount:         amount,
+		IdempotencyKey: idempotencyKey,
 	}
-	// Note: If commercial service proto supports idempotency_key, add it here
 
 	var resp *pb.AddBalanceResponse
 	var err error
@@ -231,11 +240,11 @@ func (c *CommercialClient) DeductBalance(ctx context.Context, userID uint64, ass
 // DeductBalanceWithIdempotencyKey deducts balance with idempotency key to prevent double-charging
 func (c *CommercialClient) DeductBalanceWithIdempotencyKey(ctx context.Context, userID uint64, asset string, amount float64, idempotencyKey string) error {
 	req := &pb.DeductBalanceRequest{
-		UserId: userID,
-		Asset:  asset,
-		Amount: amount,
+		UserId:         userID,
+		Asset:          asset,
+		Amount:         amount,
+		IdempotencyKey: idempotencyKey,
 	}
-	// Note: If commercial service proto supports idempotency_key, add it here
 
 	var resp *pb.DeductBalanceResponse
 	var err error

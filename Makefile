@@ -529,7 +529,7 @@ endif
 up: init-storage-uploads ensure-networks
 	@echo "🚀 Starting all microservices..."
 	@echo "Starting MySQL, Redis, and migrate job..."
-	$(DOCKER_COMPOSE) up -d mysql
+	$(DOCKER_COMPOSE) up -d --wait --wait-timeout $(MYSQL_WAIT_SECONDS) mysql
 	@$(MAKE) start-migrate-job
 	$(DOCKER_COMPOSE) up -d
 	@echo "✅ All services started!"

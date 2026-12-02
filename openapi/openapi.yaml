@@ -116,12 +116,21 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Unauthenticated
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: The saved return destination does not match the configured FRONT_END_URL, or FRONT_END_URL is unavailable.
                 "422":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/ValidationError'
-                    description: Validation error
+                        text/html:
+                            schema:
+                                type: string
+                    description: Invalid OAuth state. Requests that prefer text/html receive a sign-in recovery page.
             summary: OAuth callback handler
             tags:
                 - Auth
@@ -162,7 +171,25 @@ paths:
             operationId: get_auth_me
             responses:
                 "200":
-                    description: Successful response
+                    content:
+                        application/json:
+                            schema:
+                                properties:
+                                    data:
+                                        additionalProperties: true
+                                        properties:
+                                            unseen_events_count:
+                                                example: 2
+                                                format: int64
+                                                minimum: 0
+                                                type: integer
+                                        required:
+                                            - unseen_events_count
+                                        type: object
+                                required:
+                                    - data
+                                type: object
+                    description: Authenticated profile with the current unseen event count.
                 "401":
                     content:
                         application/json:
@@ -183,15 +210,48 @@ paths:
     /api/auth/redirect:
         get:
             operationId: get_auth_redirect
+            parameters:
+                - description: Optional return destination. If supplied, it must match FRONT_END_URL exactly.
+                  in: query
+                  name: back_url
+                  required: false
+                  schema:
+                    type: string
+                - description: Set to 1 with an Accept header that prefers text/html to start a fresh login or return an existing session to the configured frontend.
+                  in: query
+                  name: browser
+                  required: false
+                  schema:
+                    example: "1"
+                    type: string
+                - description: Optional return destination. If supplied, it must match FRONT_END_URL exactly.
+                  in: query
+                  name: redirect_to
+                  required: false
+                  schema:
+                    type: string
             responses:
                 "200":
                     description: Successful response
+                "302":
+                    description: Browser mode redirects guests to the OAuth provider with a fresh state and signed-in users to the configured frontend.
+                    headers:
+                        Location:
+                            schema:
+                                format: uri
+                                type: string
                 "401":
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Unauthenticated
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Unauthorized redirect or signed-in caller using the JSON login endpoint.
                 "422":
                     content:
                         application/json:
@@ -225,6 +285,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Unauthenticated
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: The requested return destination must match the configured FRONT_END_URL.
                 "422":
                     content:
                         application/json:
@@ -4152,6 +4218,38 @@ paths:
             operationId: get_levels
             responses:
                 "200":
+                    content:
+                        application/json:
+                            schema:
+                                properties:
+                                    data:
+                                        items:
+                                            properties:
+                                                background_image:
+                                                    type: string
+                                                gem_png_image:
+                                                    description: Level gem PNG URL, or an empty string when unavailable.
+                                                    example: https://example.com/uploads/gems/bronze.png
+                                                    type: string
+                                                id:
+                                                    format: int64
+                                                    type: integer
+                                                image:
+                                                    type: string
+                                                name:
+                                                    type: string
+                                                slug:
+                                                    type: string
+                                            required:
+                                                - id
+                                                - name
+                                                - slug
+                                                - gem_png_image
+                                            type: object
+                                        type: array
+                                required:
+                                    - data
+                                type: object
                     description: Successful response
                 "401":
                     content:
@@ -6709,6 +6807,97 @@ paths:
             summary: Unfollow user
             tags:
                 - Social
+    /api/unseen-events:
+        get:
+            operationId: get_unseen-events
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                properties:
+                                    data:
+                                        items:
+                                            $ref: '#/components/schemas/UnseenEventSummary'
+                                        type: array
+                                required:
+                                    - data
+                                type: object
+                    description: Unseen events in occurrence order. Reading the list leaves events unseen.
+                    headers:
+                        Cache-Control:
+                            schema:
+                                enum:
+                                    - no-store
+                                type: string
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Unauthenticated
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ValidationError'
+                    description: Validation error
+            security:
+                - BearerAuth: []
+            summary: List unseen citizen events oldest first
+            tags:
+                - Auth
+    /api/unseen-events/{event_id}:
+        get:
+            operationId: get_unseen-events_event_id
+            parameters:
+                - description: Event ID from the unseen event list
+                  in: path
+                  name: event_id
+                  required: true
+                  schema:
+                    example: "535"
+                    type: string
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                oneOf:
+                                    - $ref: '#/components/schemas/UnseenLevelUp'
+                                    - $ref: '#/components/schemas/UnseenFeatureSale'
+                                    - $ref: '#/components/schemas/UnseenBuyRequestAcceptance'
+                                    - $ref: '#/components/schemas/UnseenDynastyMembership'
+                    description: Event details. A successful request consumes the event.
+                    headers:
+                        Cache-Control:
+                            schema:
+                                enum:
+                                    - no-store
+                                type: string
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Unauthenticated
+                "404":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: The event is missing, belongs to another citizen, or has already been seen.
+                "422":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ValidationError'
+                    description: Validation error
+            security:
+                - BearerAuth: []
+            summary: Get citizen event details and mark the event seen
+            tags:
+                - Auth
     /api/upload:
         post:
             operationId: post_upload
@@ -7515,6 +7704,229 @@ components:
                     example: 0
                     type: integer
             type: object
+        UnseenBuyRequestAcceptance:
+            allOf:
+                - $ref: '#/components/schemas/UnseenEventDetail'
+                - $ref: '#/components/schemas/UnseenEventTrade'
+                - properties:
+                    buy_request_id:
+                        format: int64
+                        type: integer
+                    seller:
+                        $ref: '#/components/schemas/UnseenEventCitizen'
+                    type:
+                        enum:
+                            - buy_request_accepted
+                        type: string
+                  required:
+                    - buy_request_id
+                    - seller
+                  type: object
+        UnseenDynastyMembership:
+            allOf:
+                - $ref: '#/components/schemas/UnseenEventDetail'
+                - properties:
+                    dynasty_id:
+                        format: int64
+                        type: integer
+                    dynasty_name:
+                        type: string
+                    member:
+                        $ref: '#/components/schemas/UnseenEventCitizen'
+                    relationship:
+                        type: string
+                    reward:
+                        $ref: '#/components/schemas/UnseenEventReward'
+                    type:
+                        enum:
+                            - dynasty_member_joined
+                        type: string
+                  required:
+                    - dynasty_id
+                    - dynasty_name
+                    - member
+                    - relationship
+                    - reward
+                  type: object
+        UnseenEventCitizen:
+            properties:
+                code:
+                    type: string
+                name:
+                    type: string
+            required:
+                - code
+                - name
+            type: object
+        UnseenEventDetail:
+            properties:
+                id:
+                    example: "535"
+                    type: string
+                message:
+                    description: Message in the configured project locale.
+                    type: string
+                occurred_at:
+                    description: Project-local time. Level-up events always use Jalali YYYY/MM/DD HH:mm:ss. Other events use Gregorian YYYY-MM-DD HH:mm:ss for English and Jalali for Persian.
+                    example: "2024-03-20 01:30:01"
+                    type: string
+                type:
+                    type: string
+            required:
+                - id
+                - type
+                - message
+                - occurred_at
+            type: object
+        UnseenEventLevel:
+            nullable: true
+            properties:
+                id:
+                    format: int64
+                    type: integer
+                slug:
+                    nullable: true
+                    type: string
+            required:
+                - id
+                - slug
+            type: object
+        UnseenEventReward:
+            additionalProperties:
+                type: string
+            description: Confirmed reward amounts keyed by asset or reward attribute. Null when no reward was granted.
+            nullable: true
+            type: object
+        UnseenEventSummary:
+            properties:
+                id:
+                    example: "535"
+                    type: string
+                level_gem_png_file:
+                    description: PNG image URL for the new level gem. Included for level_up only.
+                    nullable: true
+                    type: string
+                level_score:
+                    description: Score required to reach the new level. Included for level_up only.
+                    example: 4000
+                    nullable: true
+                    type: integer
+                level_slug:
+                    description: Newly reached level slug. Included for level_up only.
+                    example: level-4
+                    nullable: true
+                    type: string
+                message:
+                    example: Congratulations! You advanced from Level 3 to Level 4.
+                    type: string
+                reward:
+                    allOf:
+                        - $ref: '#/components/schemas/UnseenEventReward'
+                    description: Confirmed reward. Included for level_up only.
+                title:
+                    example: Level up
+                    type: string
+                type:
+                    enum:
+                        - level_up
+                        - feature_sold
+                        - buy_request_accepted
+                        - dynasty_member_joined
+                    type: string
+                user_code:
+                    description: Promoted citizen's public code. Included for level_up only.
+                    example: HM-42
+                    type: string
+            required:
+                - id
+                - type
+                - title
+                - message
+            type: object
+        UnseenEventTrade:
+            properties:
+                feature_code:
+                    type: string
+                feature_id:
+                    format: int64
+                    type: integer
+                price_irr:
+                    example: "8000000"
+                    type: string
+                price_psc:
+                    example: "210.25"
+                    type: string
+            required:
+                - feature_id
+                - feature_code
+                - price_psc
+                - price_irr
+            type: object
+        UnseenFeatureSale:
+            allOf:
+                - $ref: '#/components/schemas/UnseenEventDetail'
+                - $ref: '#/components/schemas/UnseenEventTrade'
+                - properties:
+                    buyer:
+                        $ref: '#/components/schemas/UnseenEventCitizen'
+                    type:
+                        enum:
+                            - feature_sold
+                        type: string
+                  required:
+                    - buyer
+                  type: object
+        UnseenLevelGem:
+            nullable: true
+            properties:
+                id:
+                    format: int64
+                    type: integer
+                level_id:
+                    format: int64
+                    type: integer
+                name:
+                    type: string
+                png_file:
+                    type: string
+            required:
+                - id
+                - level_id
+                - name
+                - png_file
+            type: object
+        UnseenLevelUp:
+            allOf:
+                - $ref: '#/components/schemas/UnseenEventDetail'
+                - properties:
+                    gem:
+                        $ref: '#/components/schemas/UnseenLevelGem'
+                    new_level:
+                        properties:
+                            id:
+                                format: int64
+                                type: integer
+                            slug:
+                                nullable: true
+                                type: string
+                        required:
+                            - id
+                            - slug
+                        type: object
+                    occurred_at:
+                        example: 1403/01/01 01:30:01
+                        type: string
+                    previous_level:
+                        $ref: '#/components/schemas/UnseenEventLevel'
+                    type:
+                        enum:
+                            - level_up
+                        type: string
+                  required:
+                    - previous_level
+                    - new_level
+                    - gem
+                  type: object
         ValidationError:
             properties:
                 errors:

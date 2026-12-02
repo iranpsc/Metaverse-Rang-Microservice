@@ -238,7 +238,14 @@ func (r *LevelRepository) GetAllLevels(ctx context.Context) ([]*pb.Level, error)
 				     AND i.imageable_type = 'App\\Models\\Level\\Level'
 				   ORDER BY i.created_at DESC, i.id DESC
 				   LIMIT 1
-			   ), '') as image_url
+			   ), '') as image_url,
+		       COALESCE((
+				   SELECT lg.png_file
+				   FROM level_gems lg
+				   WHERE lg.level_id = l.id
+				   ORDER BY lg.id
+				   LIMIT 1
+			   ), '') as gem_png_image
 		FROM levels l
 		ORDER BY CAST(l.score AS UNSIGNED) ASC
 	`
@@ -255,7 +262,7 @@ func (r *LevelRepository) GetAllLevels(ctx context.Context) ([]*pb.Level, error)
 		var imageURL sql.NullString
 		var backgroundImage sql.NullString
 
-		if err := rows.Scan(&level.Id, &level.Name, &level.Slug, &level.Score, &backgroundImage, &imageURL); err != nil {
+		if err := rows.Scan(&level.Id, &level.Name, &level.Slug, &level.Score, &backgroundImage, &imageURL, &level.GemPngImage); err != nil {
 			return nil, err
 		}
 
@@ -471,6 +478,14 @@ func (r *LevelRepository) GetLevelGeneralInfo(ctx context.Context, levelID uint6
 
 // GetLevelPrize retrieves prize information for a level
 func (r *LevelRepository) GetLevelPrize(ctx context.Context, levelID uint64) (*pb.LevelPrize, error) {
+	return r.getLevelPrize(ctx, r.db, levelID)
+}
+
+type levelQuerier interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+func (r *LevelRepository) getLevelPrize(ctx context.Context, db levelQuerier, levelID uint64) (*pb.LevelPrize, error) {
 	query := `
 		SELECT id, level_id, psc, blue, red, yellow, effect, satisfaction, created_at
 		FROM level_prizes
@@ -482,7 +497,7 @@ func (r *LevelRepository) GetLevelPrize(ctx context.Context, levelID uint64) (*p
 	var satisfaction float64
 	var createdAt sql.NullTime
 
-	err := r.db.QueryRowContext(ctx, query, levelID).Scan(
+	err := db.QueryRowContext(ctx, query, levelID).Scan(
 		&prize.Id,
 		&prize.LevelId,
 		&psc,
@@ -525,6 +540,7 @@ func (r *LevelRepository) GetLevelGem(ctx context.Context, levelID uint64) (*pb.
 		       has_animation, ` + "`lines`" + `, png_file, fbx_file, encryption, designer
 		FROM level_gems
 		WHERE level_id = ?
+		ORDER BY id LIMIT 1
 	`
 
 	var gem pb.LevelGem
@@ -746,9 +762,13 @@ func (r *LevelRepository) AttachLevelToUser(ctx context.Context, userID, levelID
 
 // HasUserReceivedPrize checks if user has received prize for a level
 func (r *LevelRepository) HasUserReceivedPrize(ctx context.Context, userID, prizeID uint64) (bool, error) {
+	return hasUserReceivedPrize(ctx, r.db, userID, prizeID)
+}
+
+func hasUserReceivedPrize(ctx context.Context, db levelQuerier, userID, prizeID uint64) (bool, error) {
 	query := "SELECT COUNT(*) FROM recieved_level_prizes WHERE user_id = ? AND level_prize_id = ?"
 	var count int
-	err := r.db.QueryRowContext(ctx, query, userID, prizeID).Scan(&count)
+	err := db.QueryRowContext(ctx, query, userID, prizeID).Scan(&count)
 	if err != nil {
 		return false, err
 	}
@@ -757,16 +777,28 @@ func (r *LevelRepository) HasUserReceivedPrize(ctx context.Context, userID, priz
 
 // RecordReceivedPrize records that user has received a prize
 func (r *LevelRepository) RecordReceivedPrize(ctx context.Context, userID, prizeID uint64) error {
+	return recordReceivedPrize(ctx, r.db, userID, prizeID)
+}
+
+type levelExecer interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}
+
+func recordReceivedPrize(ctx context.Context, db levelExecer, userID, prizeID uint64) error {
 	query := "INSERT INTO recieved_level_prizes (user_id, level_prize_id, created_at, updated_at) VALUES (?, ?, NOW(), NOW())"
-	_, err := r.db.ExecContext(ctx, query, userID, prizeID)
+	_, err := db.ExecContext(ctx, query, userID, prizeID)
 	return err
 }
 
 // GetVariableRate returns numeric value from system_variables table.
 func (r *LevelRepository) GetVariableRate(ctx context.Context, name string) (float64, error) {
+	return getVariableRate(ctx, r.db, name)
+}
+
+func getVariableRate(ctx context.Context, db levelQuerier, name string) (float64, error) {
 	query := "SELECT value FROM system_variables WHERE name = ? LIMIT 1"
 	var value string
-	if err := r.db.QueryRowContext(ctx, query, name).Scan(&value); err != nil {
+	if err := db.QueryRowContext(ctx, query, name).Scan(&value); err != nil {
 		return 0, err
 	}
 

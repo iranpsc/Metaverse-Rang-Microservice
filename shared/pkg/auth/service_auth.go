@@ -13,6 +13,7 @@ var InternalServiceMethods = map[string]struct{}{
 	"/commercial.AssetRateService/GetAssetRate":           {},
 	"/commercial.WalletService/CreateWallet":              {},
 	"/commercial.WalletService/AddBalance":                {},
+	"/commercial.WalletService/SettleFeaturePurchase":     {},
 	"/commercial.WalletService/DeductBalance":             {},
 	"/commercial.WalletService/LockBalance":               {},
 	"/commercial.WalletService/UnlockBalance":             {},

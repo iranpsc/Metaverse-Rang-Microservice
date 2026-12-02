@@ -2,9 +2,12 @@ package service
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"log"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -12,6 +15,7 @@ import (
 	"metarang/dynasty-service/internal/repository"
 	"metarang/dynasty-service/internal/validation"
 	"metarang/shared/pkg/helpers"
+	"metarang/shared/pkg/unseenevents"
 )
 
 type NotificationPort interface {
@@ -199,11 +203,6 @@ func (s *JoinRequestService) AcceptJoinRequest(ctx context.Context, requestID, u
 		return err
 	}
 
-	// Update request status to accepted
-	if err := s.joinRequestRepo.UpdateJoinRequestStatus(ctx, requestID, 1); err != nil {
-		return fmt.Errorf("failed to update request status: %w", err)
-	}
-
 	// Get requester's dynasty
 	requestedUser := request.FromUser
 	dynasty, err := s.dynastyRepo.GetDynastyByUserID(ctx, requestedUser)
@@ -226,8 +225,35 @@ func (s *JoinRequestService) AcceptJoinRequest(ctx context.Context, requestID, u
 		UserID:       userID,
 		Relationship: request.Relationship,
 	}
-	if err := s.familyRepo.CreateFamilyMember(ctx, member); err != nil {
-		return fmt.Errorf("failed to add family member: %w", err)
+	event := unseenevents.DynastyMembership{
+		DynastyID:    dynasty.ID,
+		Relationship: request.Relationship,
+	}
+	var prizeID uint64
+	var prizeMessage string
+	if s.prizeRepo != nil {
+		prize, err := s.prizeRepo.GetPrizeByRelationship(ctx, request.Relationship)
+		if err == nil && prize != nil {
+			prizeID = prize.ID
+			prizeMessage = s.requesterAcceptPrizeMessage(ctx, request)
+			event.Reward = unseenevents.Reward{
+				"psc":                          strconv.Itoa(prize.PSC),
+				"satisfaction":                 strconv.FormatFloat(prize.Satisfaction, 'f', -1, 64),
+				"introduction_profit_increase": strconv.FormatFloat(prize.IntroductionProfitIncrease, 'f', -1, 64),
+				"accumulated_capital_reserve":  strconv.FormatFloat(prize.AccumulatedCapitalReserve, 'f', -1, 64),
+				"data_storage":                 strconv.FormatFloat(prize.DataStorage, 'f', -1, 64),
+			}
+		}
+	}
+	prizeErr, err := s.joinRequestRepo.AcceptInvitation(ctx, request, member, event, prizeID, prizeMessage)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ensurePendingJoinRequest(nil)
+	}
+	if err != nil {
+		return err
+	}
+	if prizeErr != nil {
+		log.Printf("failed to award dynasty prize: %v", prizeErr)
 	}
 
 	// Handle permissions for under-18 users
@@ -263,19 +289,6 @@ func (s *JoinRequestService) AcceptJoinRequest(ctx context.Context, requestID, u
 		}
 	}
 
-	// Award prize based on relationship
-	if s.prizeRepo != nil {
-		prize, err := s.prizeRepo.GetPrizeByRelationship(ctx, request.Relationship)
-		if err == nil && prize != nil {
-			message := s.requesterAcceptPrizeMessage(ctx, request)
-			// Laravel awards the dynasty prize to the requester (from_user).
-			if err := s.prizeRepo.AwardPrize(ctx, requestedUser, prize.ID, message); err != nil {
-				// Log error but don't fail the entire operation
-				fmt.Printf("Warning: failed to award prize: %v\n", err)
-			}
-		}
-	}
-
 	// Send accept notifications (best effort)
 	s.notifyJoinRequestAccepted(ctx, request.FromUser, request.ToUser, request.Relationship, request.CreatedAt)
 
@@ -303,6 +316,9 @@ func (s *JoinRequestService) RejectJoinRequest(ctx context.Context, requestID, u
 
 	// Update request status to rejected (-1 per API spec)
 	if err := s.joinRequestRepo.UpdateJoinRequestStatus(ctx, requestID, -1); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ensurePendingJoinRequest(nil)
+		}
 		return fmt.Errorf("failed to update request status: %w", err)
 	}
 
@@ -333,6 +349,9 @@ func (s *JoinRequestService) DeleteJoinRequest(ctx context.Context, requestID, u
 
 	// Delete request
 	if err := s.joinRequestRepo.DeleteJoinRequest(ctx, requestID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ensurePendingJoinRequest(nil)
+		}
 		return fmt.Errorf("failed to delete request: %w", err)
 	}
 

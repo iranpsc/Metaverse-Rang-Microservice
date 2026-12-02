@@ -71,7 +71,7 @@ func TestCallbackAndGetMe_WalletLoginPersistsOnToken(t *testing.T) {
 			cacheRepo := newFakeCacheRepository()
 			state := "wallet_login_state"
 			require.NoError(t, cacheRepo.SetState(ctx, state, 5*time.Minute))
-			require.NoError(t, cacheRepo.SetRedirectTo(ctx, state, "https://example.com/app", 5*time.Minute))
+			require.NoError(t, cacheRepo.SetRedirectTo(ctx, state, "http://localhost:3000", 5*time.Minute))
 
 			svc := service.NewAuthService(
 				userRepo, tokenRepo, cacheRepo,

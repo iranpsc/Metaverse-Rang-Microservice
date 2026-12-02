@@ -26,6 +26,7 @@ import (
 	grpcutil "metarang/shared/pkg/grpc"
 	"metarang/shared/pkg/metrics"
 	"metarang/shared/pkg/sentry"
+	"metarang/shared/pkg/unseenevents"
 )
 
 func main() {
@@ -157,7 +158,6 @@ func main() {
 	accountSecurityService := service.NewAccountSecurityService(
 		userRepo,
 		accountSecurityRepo,
-		activityRepo,
 		cacheRepo,
 		smsClient,
 		service.IsProductionEnv(cfgRuntime.AppEnv),
@@ -266,7 +266,7 @@ func main() {
 		log.Printf("Connected to levels service at %s", cfgRuntime.LevelsServiceAddr)
 	}
 
-	httpAuthHandler := handler.NewHTTPAuthHandler(localClients, levelClient, projectLocale)
+	httpAuthHandler := handler.NewHTTPAuthHandler(localClients, levelClient, projectLocale, unseenevents.NewStore(db))
 	httpWalletHandler := handler.NewHTTPWalletHandler(localClients.WalletConnection, projectLocale)
 	authMiddleware := middleware.WithLastSeen(
 		middleware.AuthMiddleware(tokenValidator),
@@ -294,8 +294,9 @@ func main() {
 	go func() {
 		log.Printf("Auth service listening on HTTP port %s", cfgRuntime.HTTPPort)
 		if err := handler.StartHTTPServer(handler.HTTPServerHandlers{
-			Auth:   httpAuthHandler,
-			Wallet: httpWalletHandler,
+			Auth:        httpAuthHandler,
+			Wallet:      httpWalletHandler,
+			FrontEndURL: cfgRuntime.FrontEndURL,
 		}, cfgRuntime.HTTPPort, authMiddleware, optionalAuthMiddleware, guestMiddleware); err != nil {
 			log.Fatalf("Failed to serve HTTP: %v", err)
 		}

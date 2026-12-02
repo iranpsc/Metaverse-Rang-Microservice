@@ -21,11 +21,12 @@ type HTTPAuthHandler struct {
 	userEventsClient        pb.UserEventsServiceClient
 	searchClient            pb.SearchServiceClient
 	levelClient             levelspb.LevelServiceClient
+	unseenEvents            unseenEventStore
 	locale                  string
 }
 
-func NewHTTPAuthHandler(clients LocalClients, levelClient levelspb.LevelServiceClient, locale string) *HTTPAuthHandler {
-	return &HTTPAuthHandler{
+func NewHTTPAuthHandler(clients LocalClients, levelClient levelspb.LevelServiceClient, locale string, unseenEvents ...unseenEventStore) *HTTPAuthHandler {
+	h := &HTTPAuthHandler{
 		authClient:              clients.Auth,
 		userClient:              clients.User,
 		kycClient:               clients.KYC,
@@ -39,6 +40,10 @@ func NewHTTPAuthHandler(clients LocalClients, levelClient levelspb.LevelServiceC
 		levelClient:             levelClient,
 		locale:                  locale,
 	}
+	if len(unseenEvents) > 0 {
+		h.unseenEvents = unseenEvents[0]
+	}
+	return h
 }
 
 // writeGRPCErrorLocale writes gRPC errors using the handler's locale.

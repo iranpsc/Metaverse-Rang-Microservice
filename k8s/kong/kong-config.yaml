@@ -46,6 +46,7 @@ services:
       - name: auth-api
         paths:
           - /api/auth
+          - ~/api/unseen-events(?:/[0-9]+)?$
           - /api/account
           - /api/mobile
           - /api/wallet
@@ -214,6 +215,7 @@ services:
         plugins:
           - name: cors
 
+plugins:
   # Prometheus metrics (required for Grafana golden signals / API traffic dashboards)
   - name: prometheus
     config:

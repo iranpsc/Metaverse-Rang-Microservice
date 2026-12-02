@@ -77,6 +77,9 @@ func (h *authHandler) Register(ctx context.Context, req *pb.RegisterRequest) (*p
 
 	url, err := h.authService.Register(ctx, req.BackUrl, req.Referral)
 	if err != nil {
+		if errors.Is(err, service.ErrUnauthorizedOAuthRedirect) {
+			return nil, oauthRedirectDenied(h.locale)
+		}
 		// Check if it's a referral validation error
 		if strings.Contains(err.Error(), "referral code does not exist") {
 			t := helpers.GetLocaleTranslations(h.locale)
@@ -95,6 +98,9 @@ func (h *authHandler) Register(ctx context.Context, req *pb.RegisterRequest) (*p
 func (h *authHandler) Redirect(ctx context.Context, req *pb.RedirectRequest) (*pb.RedirectResponse, error) {
 	url, _, err := h.authService.Redirect(ctx, req.RedirectTo, req.BackUrl)
 	if err != nil {
+		if errors.Is(err, service.ErrUnauthorizedOAuthRedirect) {
+			return nil, oauthRedirectDenied(h.locale)
+		}
 		return nil, status.Errorf(codes.Internal, "%s", lang.Tf(h.locale, "redirect failed: %v", err))
 	}
 
@@ -109,9 +115,11 @@ func (h *authHandler) Callback(ctx context.Context, req *pb.CallbackRequest) (*p
 
 	result, err := h.authService.Callback(ctx, req.State, req.Code, ip, req.WalletLogin)
 	if err != nil {
-		// Map InvalidArgumentException to InvalidArgument status code
-		if strings.Contains(err.Error(), "invalid state value") {
-			return nil, status.Errorf(codes.InvalidArgument, "%s", lang.Tf(h.locale, "invalid state value: %v", err))
+		if errors.Is(err, service.ErrUnauthorizedOAuthRedirect) {
+			return nil, oauthRedirectDenied(h.locale)
+		}
+		if errors.Is(err, service.ErrInvalidOAuthState) {
+			return nil, &invalidOAuthStateError{status.New(codes.InvalidArgument, lang.Tf(h.locale, "invalid state value: %v", err))}
 		}
 		return nil, status.Errorf(codes.Internal, "%s", lang.Tf(h.locale, "callback failed: %v", err))
 	}
@@ -121,6 +129,10 @@ func (h *authHandler) Callback(ctx context.Context, req *pb.CallbackRequest) (*p
 		ExpiresAt:   result.ExpiresAt,
 		RedirectUrl: result.RedirectURL,
 	}, nil
+}
+
+func oauthRedirectDenied(locale string) error {
+	return status.Error(codes.PermissionDenied, lang.T(locale, "unauthorized redirect"))
 }
 
 func (h *authHandler) GetMe(ctx context.Context, req *pb.GetMeRequest) (*pb.UserResponse, error) {

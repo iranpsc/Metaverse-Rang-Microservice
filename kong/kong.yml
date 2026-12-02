@@ -526,6 +526,7 @@ routes:
     service: auth-service
     paths:
       - /api/auth
+      - ~/api/unseen-events(?:/[0-9]+)?$
       - /api/account
       - /api/mobile
       - /api/wallet

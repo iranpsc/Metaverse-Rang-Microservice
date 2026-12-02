@@ -58,8 +58,18 @@ func (r *BuyRequestRepository) SoftDelete(ctx context.Context, id uint64) error 
 
 // CancelAllForFeature cancels (soft deletes) all buy requests for a feature
 func (r *BuyRequestRepository) CancelAllForFeature(ctx context.Context, featureID uint64) error {
+	return cancelAllForFeature(ctx, r.db, featureID)
+}
+
+func (r *BuyRequestRepository) CancelAllForFeatureWithTx(ctx context.Context, tx *sql.Tx, featureID uint64) error {
+	return cancelAllForFeature(ctx, tx, featureID)
+}
+
+func cancelAllForFeature(ctx context.Context, db interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}, featureID uint64) error {
 	query := "UPDATE buy_feature_requests SET deleted_at = NOW() WHERE feature_id = ? AND deleted_at IS NULL"
-	_, err := r.db.ExecContext(ctx, query, featureID)
+	_, err := db.ExecContext(ctx, query, featureID)
 	return err
 }
 
